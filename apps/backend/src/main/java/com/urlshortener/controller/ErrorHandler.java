@@ -1,5 +1,7 @@
 package com.urlshortener.controller;
 
+import java.util.Objects;
+
 import com.urlshortener.config.TraceFilter;
 import com.urlshortener.shared.ApiException;
 
@@ -20,12 +22,12 @@ public class ErrorHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ProblemDetail> handle(ApiException ex, HttpServletRequest req) {
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
-        pd.setType(URI.create(ex.type()));
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(Objects.requireNonNull(ex.status()), ex.getMessage());
+        pd.setType(Objects.requireNonNull(URI.create(ex.type())));
         pd.setTitle(ex.status().getReasonPhrase());
         pd.setInstance(URI.create(req.getRequestURI()));
         pd.setProperty("traceId", TraceFilter.currentTraceId(req));
-        return ResponseEntity.status(ex.status()).body(pd);
+        return ResponseEntity.status(Objects.requireNonNull(ex.status())).body(pd);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -34,8 +36,8 @@ public class ErrorHandler {
         String detail = ex.getBindingResult().getFieldErrors().stream()
                 .map(e -> e.getField() + ": " + e.getDefaultMessage())
                 .collect(Collectors.joining("; "));
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
-        pd.setType(URI.create("https://urlshortener.example/problems/validation"));
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(Objects.requireNonNull(HttpStatus.BAD_REQUEST), detail);
+        pd.setType(Objects.requireNonNull(URI.create("https://urlshortener.example/problems/validation")));
         pd.setTitle("Bad Request");
         pd.setInstance(URI.create(req.getRequestURI()));
         pd.setProperty("traceId", TraceFilter.currentTraceId(req));
@@ -46,7 +48,7 @@ public class ErrorHandler {
     public ResponseEntity<ProblemDetail> handleGeneric(Exception ex, HttpServletRequest req) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(
                 HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
-        pd.setType(URI.create("https://urlshortener.example/problems/internal"));
+        pd.setType(Objects.requireNonNull(URI.create("https://urlshortener.example/problems/internal")));
         pd.setTitle("Internal Server Error");
         pd.setInstance(URI.create(req.getRequestURI()));
         pd.setProperty("traceId", TraceFilter.currentTraceId(req));

@@ -1,5 +1,7 @@
 package com.urlshortener.config;
 
+import org.springframework.lang.NonNull;
+
 import com.urlshortener.service.ApiKeyService;
 
 import jakarta.servlet.FilterChain;
@@ -31,7 +33,7 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected boolean shouldNotFilter(HttpServletRequest req) {
+    protected boolean shouldNotFilter(@NonNull HttpServletRequest req) {
         String path = req.getRequestURI();
         if (path.equals("/actuator/health") || path.startsWith("/actuator/health/")) return true;
         if (path.startsWith("/api/v1/")) return false;
@@ -41,7 +43,7 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+    protected void doFilterInternal(@NonNull HttpServletRequest req, @NonNull HttpServletResponse res, @NonNull FilterChain chain)
             throws ServletException, IOException {
         var keyId = apiKeyService.authenticate(req.getHeader(HEADER));
         if (keyId.isEmpty()) {

@@ -23,7 +23,7 @@ class CreateLinkTest {
     @Test
     void createGeneratedCode() throws Exception {
         mvc.perform(post("/api/v1/links").header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"destinationUrl\":\"https://example.com/a\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(header().exists("Location"))
@@ -35,29 +35,29 @@ class CreateLinkTest {
     void createAliasThenDuplicateConflicts() throws Exception {
         String body = "{\"destinationUrl\":\"https://example.com/b\",\"alias\":\"my-alias-1\"}";
         mvc.perform(post("/api/v1/links").header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON)).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.code").value("my-alias-1"));
         mvc.perform(post("/api/v1/links").header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON)).content(body))
                 .andExpect(status().isConflict());
     }
 
     @Test
     void invalidUrlAndReservedAliasAre400() throws Exception {
         mvc.perform(post("/api/v1/links").header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"destinationUrl\":\"javascript:alert(1)\"}"))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/links").header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"destinationUrl\":\"https://example.com\",\"alias\":\"api\"}"))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void unauthenticatedIs401() throws Exception {
-        mvc.perform(post("/api/v1/links").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/links").contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"destinationUrl\":\"https://example.com\"}"))
                 .andExpect(status().isUnauthorized());
     }

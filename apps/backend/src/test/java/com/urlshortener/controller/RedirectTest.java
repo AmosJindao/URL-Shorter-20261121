@@ -23,7 +23,7 @@ class RedirectTest {
     @Test
     void redirect302WithCacheControl() throws Exception {
         mvc.perform(post("/api/v1/links").header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"destinationUrl\":\"https://example.com/target\",\"alias\":\"redir-1\"}"))
                 .andExpect(status().isCreated());
         mvc.perform(get("/redir-1"))

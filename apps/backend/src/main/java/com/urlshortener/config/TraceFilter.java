@@ -1,5 +1,7 @@
 package com.urlshortener.config;
 
+import org.springframework.lang.NonNull;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,7 +22,7 @@ public class TraceFilter extends OncePerRequestFilter {
     private static final String ATTR = "traceId";
 
     @Override
-    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+    protected void doFilterInternal(@NonNull HttpServletRequest req, @NonNull HttpServletResponse res, @NonNull FilterChain chain)
             throws ServletException, IOException {
         String traceId = req.getHeader(HEADER);
         if (traceId == null || traceId.isBlank() || traceId.length() > 64) {

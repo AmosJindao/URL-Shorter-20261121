@@ -1,5 +1,7 @@
 package com.urlshortener.service.impl;
 
+import java.util.Objects;
+
 import com.urlshortener.service.*;
 
 import com.urlshortener.repository.LinkRepository;
@@ -89,7 +91,7 @@ public class LinkServiceImpl implements LinkService  {
             if (!existing.get().getRequestHash().equals(requestHash)) {
                 throw ApiException.conflict("Idempotency-Key already used with a different request body");
             }
-            return links.findById(existing.get().getLinkId())
+            return links.findById(Objects.requireNonNull(existing.get().getLinkId()))
                     .orElseThrow(() -> ApiException.notFound("idempotent link no longer exists"));
         }
         Link link = create(ownerKeyId, request);

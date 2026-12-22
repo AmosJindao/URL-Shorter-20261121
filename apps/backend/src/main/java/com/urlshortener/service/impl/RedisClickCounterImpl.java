@@ -1,5 +1,7 @@
 package com.urlshortener.service.impl;
 
+import java.util.Objects;
+
 import com.urlshortener.service.ClickCounter;
 
 import org.slf4j.Logger;
@@ -32,9 +34,9 @@ public class RedisClickCounterImpl implements ClickCounter {
     public void increment(String code) {
         try {
             String key = key(code, LocalDate.now(ZoneOffset.UTC));
-            Long value = redis.opsForValue().increment(key);
+            Long value = redis.opsForValue().increment(Objects.requireNonNull(key));
             if (value != null && value == 1L) {
-                redis.expire(key, Duration.ofHours(48));
+                redis.expire(Objects.requireNonNull(key), Objects.requireNonNull(Duration.ofHours(48)));
             }
         } catch (Exception e) {
             log.warn("click counter increment failed for {}: {}", code, e.getMessage());
@@ -49,7 +51,7 @@ public class RedisClickCounterImpl implements ClickCounter {
     @Override
     public long count(String code, LocalDate date) {
         try {
-            String value = redis.opsForValue().get(key(code, date));
+            String value = redis.opsForValue().get(Objects.requireNonNull(key(code, date)));
             return value == null ? 0 : Long.parseLong(value);
         } catch (Exception e) {
             return 0;

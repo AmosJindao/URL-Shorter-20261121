@@ -25,7 +25,7 @@ class StatsApiTest {
     @Test
     void statsAfterClicks() throws Exception {
         String body = mvc.perform(post("/api/v1/links").header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"destinationUrl\":\"https://example.com/stats\",\"alias\":\"stats-1\"}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();

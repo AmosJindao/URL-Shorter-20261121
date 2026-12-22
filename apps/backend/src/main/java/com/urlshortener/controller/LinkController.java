@@ -1,5 +1,7 @@
 package com.urlshortener.controller;
 
+import java.util.Objects;
+
 import com.urlshortener.service.LinkService;
 import com.urlshortener.entity.Link;
 
@@ -62,7 +64,7 @@ public class LinkController {
         }
         Link link = linkService.createIdempotent(owner, request, idempotencyKey);
         return ResponseEntity
-                .created(URI.create("/api/v1/links/" + link.getId()))
+                .created(Objects.requireNonNull(URI.create("/api/v1/links/" + link.getId())))
                 .body(linkService.toResponse(link));
     }
 

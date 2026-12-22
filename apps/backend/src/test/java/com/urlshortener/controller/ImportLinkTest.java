@@ -26,7 +26,7 @@ class ImportLinkTest {
                 + "{\"destinationUrl\":\"javascript:alert(1)\"},"
                 + "{\"destinationUrl\":\"https://example.com/2\",\"alias\":\"imp-2\"}]}";
         mvc.perform(post("/api/v1/links/import").header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON)).content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results[0].created").value(true))
                 .andExpect(jsonPath("$.results[1].created").value(false))
@@ -36,7 +36,7 @@ class ImportLinkTest {
     @Test
     void emptyBatchIs400() throws Exception {
         mvc.perform(post("/api/v1/links/import").header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"links\":[]}"))
                 .andExpect(status().isBadRequest());
     }

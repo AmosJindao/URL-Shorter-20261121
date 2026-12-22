@@ -1,5 +1,7 @@
 package com.urlshortener.service.impl;
 
+import java.util.Objects;
+
 import com.urlshortener.service.LinkCache;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -54,8 +56,8 @@ public class RedisLinkCacheImpl implements LinkCache {
                 if (untilExpiry.compareTo(ttl) < 0) ttl = untilExpiry;
             }
             long jittered = (long) (ttl.toSeconds() * (0.9 + ThreadLocalRandom.current().nextDouble(0.2)));
-            redis.opsForValue().set("link:" + code, mapper.writeValueAsString(value),
-                    Duration.ofSeconds(Math.max(1, jittered)));
+            redis.opsForValue().set("link:" + code, Objects.requireNonNull(mapper.writeValueAsString(value)),
+                    Objects.requireNonNull(Duration.ofSeconds(Math.max(1, jittered))));
             redis.delete("link:miss:" + code);
         } catch (Exception e) {
             log.warn("Redis put failed for code {}: {}", code, e.getMessage());
@@ -74,7 +76,7 @@ public class RedisLinkCacheImpl implements LinkCache {
     @Override
     public void putMiss(String code) {
         try {
-            redis.opsForValue().set("link:miss:" + code, "1", Duration.ofSeconds(60));
+            redis.opsForValue().set("link:miss:" + code, "1", Objects.requireNonNull(Duration.ofSeconds(60)));
         } catch (Exception e) {
             log.warn("Redis putMiss failed for code {}: {}", code, e.getMessage());
         }

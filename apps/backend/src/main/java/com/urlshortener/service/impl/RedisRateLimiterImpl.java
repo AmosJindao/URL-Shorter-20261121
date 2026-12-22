@@ -1,5 +1,7 @@
 package com.urlshortener.service.impl;
 
+import java.util.Objects;
+
 import com.urlshortener.service.RateLimiter;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -29,7 +31,7 @@ public class RedisRateLimiterImpl implements RateLimiter {
         try {
             Long count = redis.opsForValue().increment(key);
             if (count != null && count == 1L) {
-                redis.expire(key, Duration.ofSeconds(120));
+                redis.expire(key, Objects.requireNonNull(Duration.ofSeconds(120)));
             }
             return count != null && count <= limitPerMinute;
         } catch (Exception e) {

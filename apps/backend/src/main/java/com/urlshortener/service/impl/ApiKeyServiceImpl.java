@@ -1,5 +1,7 @@
 package com.urlshortener.service.impl;
 
+import java.util.Objects;
+
 import com.urlshortener.service.*;
 
 import com.urlshortener.repository.ApiKeyRepository;
@@ -80,7 +82,7 @@ public class ApiKeyServiceImpl implements ApiKeyService, ApplicationRunner {
 
     @Transactional
     public void revoke(UUID keyId) {
-        repository.findById(keyId).ifPresent(k -> {
+        repository.findById(Objects.requireNonNull(keyId)).ifPresent(k -> {
             k.revoke(Instant.now());
             repository.save(k);
             cache.remove(k.getKeyHash());

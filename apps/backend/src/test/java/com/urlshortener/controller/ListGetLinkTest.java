@@ -25,7 +25,7 @@ class ListGetLinkTest {
 
     private String create(String alias) throws Exception {
         String body = mvc.perform(post("/api/v1/links").header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"destinationUrl\":\"https://example.com/\" ,\"alias\":\"" + alias + "\"}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();

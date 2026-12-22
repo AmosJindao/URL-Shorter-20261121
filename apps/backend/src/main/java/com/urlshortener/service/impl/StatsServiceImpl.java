@@ -10,8 +10,6 @@ import com.urlshortener.entity.LinkDailyStat;
 import com.urlshortener.model.LinkDailyStatResponse;
 import com.urlshortener.model.StatsResponse;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.urlshortener.entity.Link;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,16 +32,13 @@ public class StatsServiceImpl implements StatsService  {
     private final ClickEventRepository clicks;
     private final LinkDailyStatRepository dailyStats;
     private final ClickCounter counter;
-    private final ObjectMapper mapper;
 
     public StatsServiceImpl(LinkService linkService, ClickEventRepository clicks,
-                        LinkDailyStatRepository dailyStats, ClickCounter counter,
-                        ObjectMapper mapper) {
+                        LinkDailyStatRepository dailyStats, ClickCounter counter) {
         this.linkService = linkService;
         this.clicks = clicks;
         this.dailyStats = dailyStats;
         this.counter = counter;
-        this.mapper = mapper;
     }
 
     @Transactional(readOnly = true)

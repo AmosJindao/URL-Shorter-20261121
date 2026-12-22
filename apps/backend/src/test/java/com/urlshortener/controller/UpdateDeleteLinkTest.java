@@ -26,7 +26,7 @@ class UpdateDeleteLinkTest {
 
     private String create(String alias, String dest) throws Exception {
         String body = mvc.perform(post("/api/v1/links").header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"destinationUrl\":\"" + dest + "\",\"alias\":\"" + alias + "\"}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -38,7 +38,7 @@ class UpdateDeleteLinkTest {
         String id = create("edit-1", "https://example.com/old");
         mvc.perform(get("/edit-1")).andExpect(header().string("Location", "https://example.com/old"));
         mvc.perform(patch("/api/v1/links/" + id).header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"destinationUrl\":\"https://example.com/new\"}"))
                 .andExpect(status().isOk());
         mvc.perform(get("/edit-1")).andExpect(header().string("Location", "https://example.com/new"));
@@ -48,7 +48,7 @@ class UpdateDeleteLinkTest {
     void disableAndDeleteReturn410() throws Exception {
         String id = create("gone-1", "https://example.com/gone");
         mvc.perform(patch("/api/v1/links/" + id).header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"disabled\":true}"))
                 .andExpect(status().isOk());
         mvc.perform(get("/gone-1")).andExpect(status().isGone());
@@ -65,7 +65,7 @@ class UpdateDeleteLinkTest {
     void staleVersionConflicts() throws Exception {
         String id = create("ver-1", "https://example.com/ver");
         mvc.perform(patch("/api/v1/links/" + id).header("X-Api-Key", KEY)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"title\":\"x\",\"version\":99}"))
                 .andExpect(status().isConflict());
     }
