@@ -33,5 +33,6 @@ tasks.named('test') {
     useJUnitPlatform()
     testLogging { events 'failed', 'skipped' }
     maxHeapSize = '768m'
+    jvmArgs '-Djava.net.preferIPv4Stack=true'
 }
 jacocoTestReport { dependsOn test; reports { xml.required = true; html.required = true } }

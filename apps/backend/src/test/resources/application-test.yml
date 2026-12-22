@@ -17,3 +17,7 @@ app:
   redis-enabled: false
   bootstrap-api-key: test-bootstrap-key-123456
   click-ip-salt: test-salt
+management:
+  health:
+    redis:
+      enabled: false

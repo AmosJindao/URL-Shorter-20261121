@@ -20,6 +20,9 @@ server:
   port: ${PORT:8080}
   shutdown: graceful
 management:
+  health:
+    redis:
+      enabled: ${APP_REDIS_ENABLED:true}
   endpoints:
     web:
       exposure:
