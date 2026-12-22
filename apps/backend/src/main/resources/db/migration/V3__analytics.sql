@@ -2,7 +2,7 @@
 -- Design: docs/design/html/data-model.html
 CREATE TABLE click_events (
     id            UUID        NOT NULL,
-    link_id       UUID        NOT NULL REFERENCES links(id),
+    link_id       UUID        NOT NULL,
     occurred_at   TIMESTAMPTZ NOT NULL,
     referrer_host VARCHAR(255),
     user_agent    VARCHAR(512),
@@ -18,7 +18,7 @@ CREATE TABLE click_events_default PARTITION OF click_events DEFAULT;
 CREATE INDEX idx_click_events_link_time ON click_events (link_id, occurred_at);
 
 CREATE TABLE link_daily_stats (
-    link_id         UUID   NOT NULL REFERENCES links(id),
+    link_id         UUID   NOT NULL,
     stat_date       DATE   NOT NULL,
     clicks          BIGINT NOT NULL DEFAULT 0,
     unique_visitors BIGINT NOT NULL DEFAULT 0,

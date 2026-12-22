@@ -36,7 +36,7 @@ Do not load all skills at once; do not skip a stage's skills because the work lo
 | Stage | Skills |
 |---|---|
 | Requirements / ambiguity | `requirements-engineering`, `sdlc-orchestrator` |
-| Architecture / design | `software-architecture`, `detailed-design`, `rest-api-design`, `database-schema-designer`, `threat-modeling` |
+| Architecture / design | `software-architecture`, `detailed-design`, `rest-api-design`, `database-schema-designer`, `no-foreign-keys`, `threat-modeling` |
 | Planning / decomposition | `implementation-planning`, `pipeline-verify` |
 | Scaffolding | `project-scaffolding`, `spring-scaffold` |
 | Implementation | `feature-implementation`, `java-springboot`, `api-design`, `spring-data-jpa`, `redis-setup`, `caching`, `postgres`, `postgresql-optimization` |

@@ -16,7 +16,7 @@ CREATE TABLE links (
     code            VARCHAR(32)   NOT NULL UNIQUE,
     destination_url VARCHAR(2048) NOT NULL,
     title           VARCHAR(200),
-    owner_key_id    UUID          NOT NULL REFERENCES api_keys(id),
+    owner_key_id    UUID          NOT NULL,
     is_custom_alias BOOLEAN       NOT NULL DEFAULT FALSE,
     disabled        BOOLEAN       NOT NULL DEFAULT FALSE,
     expires_at      TIMESTAMPTZ,
