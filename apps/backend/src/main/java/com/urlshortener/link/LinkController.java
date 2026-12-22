@@ -77,6 +77,21 @@ public class LinkController {
         return new LinkDtos.ImportResponse(results);
     }
 
+    /**
+     * Ambiguous-requirement slice (TASK-29, assumption A7): "make links
+     * smarter" interpreted as a safe preview of where a link goes, for the
+     * owner only. Explicitly NOT built: fetching/scraping the destination,
+     * public preview pages, QR codes.
+     */
+    @GetMapping("/{id}/preview")
+    public LinkDtos.PreviewResponse preview(@PathVariable UUID id, HttpServletRequest req) {
+        UUID owner = ApiKeyAuthFilter.requireKeyId(req);
+        Link link = linkService.getOwned(owner, id);
+        var response = linkService.toResponse(link);
+        return new LinkDtos.PreviewResponse(link.getId(), link.getCode(), response.shortUrl(),
+                link.getDestinationUrl(), link.getTitle(), response.status(), link.getExpiresAt());
+    }
+
     @GetMapping
     public LinkDtos.LinkPage list(
             @RequestParam(required = false) String cursor,
