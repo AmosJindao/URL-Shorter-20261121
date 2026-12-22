@@ -105,6 +105,33 @@ public class LinkService {
         return new LinkDtos.LinkPage(page.stream().map(this::toResponse).toList(), nextCursor);
     }
 
+    @Transactional
+    public Link update(UUID ownerKeyId, UUID id, LinkDtos.UpdateLinkRequest request) {
+        Link link = getOwned(ownerKeyId, id);
+        if (request.version() != null && request.version() != link.getVersion()) {
+            throw ApiException.conflict("stale version; reload and retry");
+        }
+        if (request.destinationUrl() != null) {
+            link.setDestinationUrl(urlValidator.validateAndNormalize(request.destinationUrl()));
+        }
+        if (request.title() != null) link.setTitle(request.title());
+        if (request.disabled() != null) link.setDisabled(request.disabled());
+        if (request.expiresAt() != null) link.setExpiresAt(request.expiresAt());
+        link.setUpdatedAt(Instant.now());
+        links.saveAndFlush(link);
+        cache.put(link.getCode(), toCached(link));
+        return link;
+    }
+
+    @Transactional
+    public void delete(UUID ownerKeyId, UUID id) {
+        Link link = getOwned(ownerKeyId, id);
+        link.setDeletedAt(Instant.now());
+        link.setUpdatedAt(Instant.now());
+        links.saveAndFlush(link);
+        cache.put(link.getCode(), toCached(link));
+    }
+
     public LinkCache.CachedLink toCached(Link link) {
         return new LinkCache.CachedLink(link.getId(), link.getDestinationUrl(),
                 link.statusAt(Instant.now()).name(), link.getExpiresAt());

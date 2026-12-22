@@ -50,4 +50,19 @@ public class LinkController {
         UUID owner = ApiKeyAuthFilter.requireKeyId(req);
         return linkService.toResponse(linkService.getOwned(owner, id));
     }
+
+    @PatchMapping("/{id}")
+    public LinkDtos.LinkResponse update(@PathVariable UUID id,
+                                        @Valid @RequestBody LinkDtos.UpdateLinkRequest request,
+                                        HttpServletRequest req) {
+        UUID owner = ApiKeyAuthFilter.requireKeyId(req);
+        return linkService.toResponse(linkService.update(owner, id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable UUID id, HttpServletRequest req) {
+        UUID owner = ApiKeyAuthFilter.requireKeyId(req);
+        linkService.delete(owner, id);
+        return ResponseEntity.noContent().build();
+    }
 }
