@@ -76,7 +76,7 @@ each other's repositories. Architecture tests (ArchUnit) enforce package boundar
       hit, active, not expired → 302 Location: destination   (no DB touch)
       hit, disabled/expired    → 410 Gone
       negative-cache hit       → 404
-      miss → single-flight load from PostgreSQL
+      miss → DistributedLockService lock (one winner loads from PostgreSQL, others wait for cache)
                found → populate cache (TTL capped by expiry) → 302 / 410
                absent → negative-cache 60 s → 404
       Redis error/timeout → fall back to PostgreSQL (slower, still correct)
@@ -109,7 +109,7 @@ window on crash is accepted and documented (analytics, not money).</p>
 <h2>7. Risks &amp; technical debt (named)</h2>
 <ul>
 <li><b>Click loss on crash:</b> bounded in-memory queue drops unflushed events. Mitigation path: Redis Streams / outbox table if analytics become billing-grade.</li>
-<li><b>Single Redis:</b> cache loss = cold cache stampede on PostgreSQL. Mitigated by single-flight loading, negative caching, and DB indexes; production uses managed Redis with persistence.</li>
+<li><b>Single Redis:</b> cache loss = cold cache stampede on PostgreSQL. Mitigated by DistributedLockService single-flight loading, negative caching, and DB indexes; production uses managed Redis with persistence.</li>
 <li><b>Abuse:</b> shorteners are phishing infrastructure. Rate limits + scheme allowlist + disable switch now; domain denylist / Safe Browsing check is the named next step.</li>
 <li><b>Code-space exhaustion:</b> 7 chars = 3.52 trillion codes; monitoring sequence headroom and moving to 8 chars is a config change, not a redesign.</li>
 </ul>

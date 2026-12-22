@@ -1,5 +1,6 @@
 package com.urlshortener.service;
 
+import com.urlshortener.service.impl.InMemoryDistributedLockServiceImpl;
 import com.urlshortener.service.impl.RedirectServiceImpl;
 
 import com.urlshortener.entity.Link;
@@ -52,7 +53,7 @@ class ResilienceTest {
         RateLimiter limiter = (bucket, limit) -> true;
         var service = new RedirectServiceImpl(links, failingCache, linkService, recorder,
                 new SimpleMeterRegistry(), limiter,
-                new AppProperties("http://x", false, null, "salt", null));
+                new AppProperties("http://x", false, null, "salt", null), new InMemoryDistributedLockServiceImpl());
         assertThat(service.resolve("abc1234", null, "UA", "1.2.3.4"))
                 .isEqualTo("https://example.com/x");
     }
@@ -72,7 +73,7 @@ class ResilienceTest {
         when(recorder.getIfAvailable()).thenReturn(throwing);
         var service = new RedirectServiceImpl(links, cache, mock(LinkService.class), recorder,
                 new SimpleMeterRegistry(), (b, l) -> true,
-                new AppProperties("http://x", false, null, "salt", null));
+                new AppProperties("http://x", false, null, "salt", null), new InMemoryDistributedLockServiceImpl());
         assertThat(service.resolve("abc1234", null, "UA", "1.2.3.4"))
                 .isEqualTo("https://example.com/x");
     }
@@ -88,7 +89,7 @@ class ResilienceTest {
         ObjectProvider<ClickRecorder> recorder = mock(ObjectProvider.class);
         var service = new RedirectServiceImpl(links, cache, mock(LinkService.class), recorder,
                 new SimpleMeterRegistry(), (b, l) -> false,
-                new AppProperties("http://x", false, null, "salt", null));
+                new AppProperties("http://x", false, null, "salt", null), new InMemoryDistributedLockServiceImpl());
         assertThatThrownBy(() -> service.resolve("nope123", null, "UA", "1.2.3.4"))
                 .isInstanceOf(ApiException.class)
                 .hasMessageContaining("too many");

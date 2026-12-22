@@ -65,12 +65,27 @@ coldest links evict and simply reload from PostgreSQL — eviction is a performa
 event, never a correctness event. Hit rate, evictions, and memory are exported as metrics;
 a falling hit rate with rising memory means the key space, not the TTL, is the problem.</p>
 
+<h2>Distributed lock service (stampede protection)</h2>
+<p><code>DistributedLockService</code> (interface in <code>com.urlshortener.service</code>,
+implementations in <code>service.impl</code>) is the single-flight mechanism for cache
+misses. Without it, a hot code expiring from cache sends every concurrent redirect to
+PostgreSQL at once and can crash the database.</p>
+<table>
+<tr><th>Step</th><th>Behavior</th></tr>
+<tr><td>Acquire</td><td><code>SET lock:link:{code} &lt;random-token&gt; NX PX 5000</code> — exactly one request wins, across all app instances.</td></tr>
+<tr><td>Winner</td><td>Double-checks the cache, reads PostgreSQL, writes <code>link:{code}</code> (or the 60 s negative entry), then releases.</td></tr>
+<tr><td>Losers</td><td>Wait, polling the cache every 25 ms, and serve from the filled cache. They never query PostgreSQL for that code.</td></tr>
+<tr><td>Release</td><td>Token-checked Lua delete: a holder whose 5 s TTL expired cannot release another holder's lock.</td></tr>
+<tr><td>Wait timeout</td><td>After 6 s (holder died / Redis down) the waiter falls back to a direct DB read — availability over stampede risk, metered as <code>redirect.lock{result=wait-timeout}</code>.</td></tr>
+<tr><td>Redis disabled</td><td><code>InMemoryDistributedLockServiceImpl</code> provides the same TTL/token semantics in-process for local tests.</td></tr>
+</table>
+
 <h2>Failure behavior (graceful degradation)</h2>
 <table>
 <tr><th>Failure</th><th>Behavior</th></tr>
 <tr><td>Redis timeout/error on redirect</td><td>Fall back to PostgreSQL unique-index lookup; redirect still succeeds, latency rises. Cache errors are logged/metered, never returned as 500.</td></tr>
 <tr><td>Redis down for rate limiting</td><td>Fail open for redirects; fail closed (503) for link creation — creation is the abuse vector, redirect availability is the product.</td></tr>
-<tr><td>Redis flushed / cold start</td><td>Single-flight loading prevents a thundering herd on hot codes; negative caching absorbs scans; cache warms from real traffic.</td></tr>
+<tr><td>Redis flushed / cold start</td><td>DistributedLockService single-flight loading prevents a thundering herd on hot codes; negative caching absorbs scans; cache warms from real traffic.</td></tr>
 <tr><td>Stale entry after edit</td><td>Write path deletes/rewrites <code>link:{code}</code> in the same request; TTL cap by expiry prevents serving an expired link from cache.</td></tr>
 </table>
 
