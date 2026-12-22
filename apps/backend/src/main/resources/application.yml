@@ -20,6 +20,10 @@ server:
   port: ${PORT:8080}
   shutdown: graceful
 management:
+  prometheus:
+    metrics:
+      export:
+        enabled: true
   health:
     redis:
       enabled: ${APP_REDIS_ENABLED:true}
