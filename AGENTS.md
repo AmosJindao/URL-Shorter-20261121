@@ -9,21 +9,29 @@
 
 ## Stack (fixed)
 
-- Java + Spring Boot, REST APIs (OpenAPI contract)
-- PostgreSQL (source of truth, Flyway migrations)
-- Redis (cache, rate limiting)
+- Java 21 + Spring Boot 3.5, **Gradle** multi-project build (wrapper; no Maven)
+- REST APIs (OpenAPI contract)
+- PostgreSQL 17 (source of truth, Flyway migrations; Hibernate validate-only)
+- Redis 7 (cache-aside, rate limiting, click counters)
 - Docker / Docker Compose, GitHub Actions CI
-- JUnit, Mockito/AssertJ, Testcontainers (real PostgreSQL/Redis in integration tests)
+- JUnit 5, Mockito/AssertJ, Testcontainers (real PostgreSQL/Redis in integration tests, run in CI)
 
-Do not substitute another language, framework, or datastore without explicit human approval recorded as an ADR in `docs/`.
+Do not substitute another language, framework, build tool, or datastore without explicit human approval recorded as a decision in `docs/`.
 
-## Layout
+## Layout (fixed)
 
-- `docs/` — all project documentation goes here (requirements, architecture, ADRs, API contract, test plan, runbook, engineering summary). No design docs scattered elsewhere.
-- `skills/` — downloaded agent skills for this project; see `skills/SOURCES.md` for the full list, sources, commits, and licenses (`skills/_licenses/`). Load the skill matching the current SDLC stage before starting that stage; do not load all skills at once.
-- Application code, build files, and infra files are created only when the human asks to start a stage — not preemptively.
+- `apps/backend/` — the **only** application: Spring Boot subproject. There is **no frontend**; `apps/` contains exactly this one folder.
+  - Packages: `com.urlshortener.{link,redirect,analytics,identity,shared}` (modular monolith, strict boundaries).
+- `docs/design/html/` — system design HTML (source of truth for behavior).
+- `docs/implementation/` — 34 ordered tasks (TASK-01…34), per-task tests, scenarios, gates/tracking. Execute tasks in order.
+- `docs/deploy/docker/` — **all** Docker files (Dockerfile, compose.yaml, .env.example) live here and nowhere else.
+- `skills/` — downloaded agent skills; see `skills/SOURCES.md` for list, sources, commits, licenses (`skills/_licenses/`).
+- Root: `settings.gradle`, `build.gradle` (shared config only), `gradlew`, `README.md`, `AGENTS.md`.
 
-## Skill routing by SDLC stage
+## Skill routing by SDLC stage — follow all skills
+
+Load the skill(s) matching the current stage/task **before** starting it, and follow them.
+Do not load all skills at once; do not skip a stage's skills because the work looks easy.
 
 | Stage | Skills |
 |---|---|
@@ -39,12 +47,18 @@ Do not substitute another language, framework, or datastore without explicit hum
 | Deployment / release | `devops-scaffold`, `multi-stage-dockerfile`, `ci-cd`, `initial-deployment` |
 | Documentation | `documentation-writer` |
 
+Each task in `docs/implementation/task-details.html` names its skill(s); those are mandatory for that task.
+
 ## Working rules
 
-- Follow the orchestration model in the assignment: explicit dependency graph with entry/exit gates, sequential and parallel paths with synchronization, preserved cross-stage context and decision lineage (stable requirement/decision IDs, traceability), human approval checkpoints for high-impact actions, bounded retries, fallback, rollback, and safe-stop.
-- Human approval is required before: changing the fixed stack, destructive data/schema changes, adding paid/external services, deploying anywhere beyond local Docker, or weakening a security control.
+- **Task order:** implement TASK-01 → TASK-34 in order (`docs/implementation/tasks.html`). One task at a time; commit per task on `dev_1`.
+- **Tests after every task (mandatory):** write/run the task's tests, then re-run the full existing suite (`./gradlew :apps:backend:test`; Testcontainers integration in CI). Green → record evidence (command + result) in the commit and `docs/implementation/tracking.html` → next task. Red → fix within bounded retries or roll back; never stack the next task on a red suite.
+- **Push cadence:** push `dev_1` to GitHub after every 5 completed tasks (and at the end).
+- Follow the orchestration model: explicit dependency graph with entry/exit gates, sequential and parallel paths with synchronization, preserved cross-stage context and decision lineage (stable IDs, traceability), human approval checkpoints for high-impact actions, bounded retries, fallback, rollback, and safe-stop.
+- Human approval is required before: changing the fixed stack/layout, destructive data/schema changes, adding paid/external services, deploying anywhere beyond local Docker, weakening a security control, or merging to `main`.
 - Every stage produces a reviewable artifact in `docs/` (or code + tests) and states its validation evidence; "done" means demonstrated (tests run, output shown), not asserted.
-- Track reliability of the process itself: success rate, retry/rollback frequency, MTTR, end-to-end latency — record these in the engineering summary.
-- Secrets never go in code, docs, or logs; use environment variables. No hardcoded credentials, including in examples (use placeholders).
-- Keep changes small, modular, and testable; prefer the simplest design that satisfies the requirement and record trade-offs as ADRs.
-- When upstream outputs change, re-plan downstream work explicitly instead of silently diverging from approved artifacts.
+- Track reliability of the process itself: success rate, retry/rollback frequency, MTTR, end-to-end latency, human interventions — record in the engineering summary.
+- Secrets never go in code, docs, or logs; use environment variables. No hardcoded credentials, including in examples (use placeholders). `.env` is never committed.
+- Keep changes small, modular, and testable; prefer the simplest design that satisfies the requirement and record trade-offs as decisions.
+- When upstream outputs change, re-plan downstream work explicitly (update design/implementation HTML first) instead of silently diverging from approved artifacts.
+- Environment honesty: this VM has no Docker/PostgreSQL/Redis; JDK 21 is at `~/.local/jdk`. Compose/Testcontainers validation runs in GitHub Actions CI; local tests use H2 + in-memory cache/rate-limit fallbacks behind the same interfaces. State this limitation plainly wherever results are reported.

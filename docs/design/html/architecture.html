@@ -34,7 +34,7 @@ Boundaries are drawn so a module can be extracted later without a rewrite.</p>
 <h2>1. System context</h2>
 <div class="diagram">
 <div class="box">Link creator<small>API client / curl</small></div><div class="arrow">→</div>
-<div class="box">URL Shortener<small>Spring Boot 4, Java 21</small></div><div class="arrow">→</div>
+<div class="box">URL Shortener<small>Spring Boot 3.5, Java 21</small></div><div class="arrow">→</div>
 <div class="box">Visitor browser<small>302 to destination</small></div>
 </div>
 <div class="diagram">
@@ -114,5 +114,5 @@ window on crash is accepted and documented (analytics, not money).</p>
 <li><b>Code-space exhaustion:</b> 7 chars = 3.52 trillion codes; monitoring sequence headroom and moving to 8 chars is a config change, not a redesign.</li>
 </ul>
 
-<footer>URL Shortener interview prototype · Java 21 · Spring Boot 4 · PostgreSQL 17 · Redis 7 · REST/OpenAPI 3.1 · Design v1, 2026-12-21</footer>
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 3.5 · PostgreSQL 17 · Redis 7 · REST/OpenAPI 3.1 · Design v1, 2026-12-21</footer>
 </body></html>
