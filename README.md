@@ -69,3 +69,28 @@ curl localhost:8080/actuator/health
   every task links to the design page that specifies it, and design pages link back
 - Skills: `skills/SOURCES.md` — full list, sources, commits, licenses
 - Agent rules: `AGENTS.md`
+
+## Demo (5 minutes)
+
+```bash
+cd docs/deploy/docker
+cp .env.example .env   # set DB_PASSWORD, APP_BOOTSTRAP_API_KEY, APP_CLICK_IP_SALT
+docker compose up --build -d
+curl localhost:8080/actuator/health
+
+KEY=<your APP_BOOTSTRAP_API_KEY>
+# create
+curl -s -X POST localhost:8080/api/v1/links -H "X-Api-Key: $KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"destinationUrl":"https://example.com/hello","alias":"hello"}'
+# redirect (302)
+curl -si localhost:8080/hello | head -5
+# stats (after a click)
+curl -s localhost:8080/api/v1/links/<id-from-create>/stats -H "X-Api-Key: $KEY"
+# API docs
+open http://localhost:8080/swagger-ui.html
+```
+
+More docs: `docs/security-review.md`, `docs/observability.md`,
+`docs/load-test.md`, `docs/test-strategy.md`, `docs/traceability.md`,
+`docs/runbook.md`, `docs/engineering-summary.md`.
