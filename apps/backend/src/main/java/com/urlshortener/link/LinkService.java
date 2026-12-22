@@ -2,6 +2,7 @@ package com.urlshortener.link;
 
 import com.urlshortener.shared.ApiException;
 import com.urlshortener.shared.AppProperties;
+import com.urlshortener.shared.Hashing;
 import com.urlshortener.shared.UuidV7;
 import jakarta.persistence.EntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -20,10 +21,11 @@ public class LinkService {
     private final LinkCache cache;
     private final AppProperties properties;
     private final EntityManager entityManager;
+    private final IdempotencyKeyRepository idempotencyKeys;
 
     public LinkService(LinkRepository links, CodeGenerator codeGenerator, UrlValidator urlValidator,
                        AliasValidator aliasValidator, LinkCache cache, AppProperties properties,
-                       EntityManager entityManager) {
+                       EntityManager entityManager, IdempotencyKeyRepository idempotencyKeys) {
         this.links = links;
         this.codeGenerator = codeGenerator;
         this.urlValidator = urlValidator;
@@ -31,6 +33,7 @@ public class LinkService {
         this.cache = cache;
         this.properties = properties;
         this.entityManager = entityManager;
+        this.idempotencyKeys = idempotencyKeys;
     }
 
     @Transactional
@@ -52,6 +55,34 @@ public class LinkService {
             throw ApiException.conflict("code already exists: " + code);
         }
         cache.put(code, toCached(link));
+        return link;
+    }
+
+    /**
+     * Idempotent create: same Idempotency-Key + same body replays the original
+     * link for 24h; same key + different body is a 409. Design: api.html
+     */
+    @Transactional
+    public Link createIdempotent(UUID ownerKeyId, LinkDtos.CreateLinkRequest request, String idemKey) {
+        if (idemKey == null || idemKey.isBlank()) {
+            return create(ownerKeyId, request);
+        }
+        if (idemKey.length() > 200) throw ApiException.badRequest("Idempotency-Key too long");
+        String requestHash = Hashing.sha256Hex(
+                request.destinationUrl() + "|" + request.alias() + "|"
+                        + request.title() + "|" + request.expiresAt());
+        var existing = idempotencyKeys.findById(new IdempotencyKey.Id(ownerKeyId, idemKey));
+        if (existing.isPresent()
+                && existing.get().getCreatedAt().isAfter(Instant.now().minusSeconds(24 * 3600))) {
+            if (!existing.get().getRequestHash().equals(requestHash)) {
+                throw ApiException.conflict("Idempotency-Key already used with a different request body");
+            }
+            return links.findById(existing.get().getLinkId())
+                    .orElseThrow(() -> ApiException.notFound("idempotent link no longer exists"));
+        }
+        Link link = create(ownerKeyId, request);
+        idempotencyKeys.save(new IdempotencyKey(ownerKeyId, idemKey, requestHash,
+                link.getId(), Instant.now()));
         return link;
     }
 

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,9 +29,11 @@ public class LinkController {
 
     @PostMapping
     public ResponseEntity<LinkDtos.LinkResponse> create(
-            @Valid @RequestBody LinkDtos.CreateLinkRequest request, HttpServletRequest req) {
+            @Valid @RequestBody LinkDtos.CreateLinkRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            HttpServletRequest req) {
         UUID owner = ApiKeyAuthFilter.requireKeyId(req);
-        Link link = linkService.create(owner, request);
+        Link link = linkService.createIdempotent(owner, request, idempotencyKey);
         return ResponseEntity
                 .created(URI.create("/api/v1/links/" + link.getId()))
                 .body(linkService.toResponse(link));
