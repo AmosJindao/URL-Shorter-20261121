@@ -54,6 +54,29 @@ public class LinkController {
                 .body(linkService.toResponse(link));
     }
 
+    /**
+     * Brownfield addition (TASK-28): bulk import reusing the existing create
+     * path. Per-row results; one bad row does not fail the batch.
+     */
+    @PostMapping("/import")
+    public LinkDtos.ImportResponse importLinks(
+            @Valid @RequestBody LinkDtos.ImportRequest request, HttpServletRequest req) {
+        UUID owner = ApiKeyAuthFilter.requireKeyId(req);
+        if (request.links() == null || request.links().isEmpty() || request.links().size() > 100) {
+            throw ApiException.badRequest("links must contain 1..100 items");
+        }
+        java.util.List<LinkDtos.ImportResult> results = new java.util.ArrayList<>();
+        for (int i = 0; i < request.links().size(); i++) {
+            try {
+                Link link = linkService.create(owner, request.links().get(i));
+                results.add(new LinkDtos.ImportResult(i, true, linkService.toResponse(link), null));
+            } catch (ApiException e) {
+                results.add(new LinkDtos.ImportResult(i, false, null, e.getMessage()));
+            }
+        }
+        return new LinkDtos.ImportResponse(results);
+    }
+
     @GetMapping
     public LinkDtos.LinkPage list(
             @RequestParam(required = false) String cursor,
