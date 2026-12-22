@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APIs — URL Shortener Design</title><style>
+body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px} nav a:hover{text-decoration:underline}
+nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0} h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}
+h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}
+pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}
+pre code{background:none;color:inherit;padding:0}
+.note{background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin:14px 0}
+.key{background:#eff6ff;border:1px solid #2563eb;border-radius:8px;padding:10px 14px;margin:14px 0}
+.diagram{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.box{border:2px solid #2563eb;border-radius:8px;padding:10px 12px;background:#eff6ff;text-align:center;font-size:14px;min-width:120px}
+.box small{display:block;color:#555}
+.arrow{font-size:20px;color:#2563eb}
+.tag{display:inline-block;background:#2563eb;color:#fff;border-radius:10px;padding:1px 9px;font-size:12px;margin-right:5px}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}
+</style></head>
+<body><nav><b>URL Shortener — Design</b>
+<a href="index.html">Overview</a><a href="architecture.html">Architecture</a><a href="api.html">APIs</a><a href="algorithms.html">Algorithms</a><a href="data-model.html">Data Model</a><a href="cache.html">Cache</a><a href="security-reliability.html">Security &amp; Reliability</a><a href="orchestration.html">Agentic Orchestration</a></nav>
+<h1>REST API Design</h1>
+<p>Contract-first: OpenAPI 3.1 generated from the implementation (SpringDoc) and checked
+in CI; resources are nouns, the method is the verb; one error model everywhere —
+<b>RFC 9457 <code>application/problem+json</code></b> via Spring <code>ProblemDetail</code>.</p>
+
+<h2>Conventions</h2>
+<table>
+<tr><th>Topic</th><th>Rule</th></tr>
+<tr><td>Base path / versioning</td><td><code>/api/v1/...</code> for management APIs; redirect stays at root <code>GET /{code}</code> (short means short). Breaking changes bump the major version; additive fields never do.</td></tr>
+<tr><td>Auth</td><td><code>X-API-Key: sk_live_...</code> on all <code>/api/v1</code> endpoints. Redirect and health are public. Keys are stored only as SHA-256 hashes.</td></tr>
+<tr><td>IDs</td><td>Public link ID is a UUID; the short <code>code</code> is the public handle. Internal sequence values never appear in responses.</td></tr>
+<tr><td>Errors</td><td>ProblemDetail: <code>type, title, status, detail, instance</code> + <code>errors[]</code> for field validation. Never 200-with-error-body.</td></tr>
+<tr><td>Pagination</td><td>Cursor (keyset) on <code>(created_at, id)</code>: <code>?limit=20&amp;cursor=...</code>, max limit 100. Response: <code>{data:[...], pagination:{nextCursor, hasMore}}</code>.</td></tr>
+<tr><td>Idempotency</td><td><code>POST /links</code> accepts <code>Idempotency-Key</code>; same key + same body replays the first 201 for 24 h; same key + different body → 409.</td></tr>
+<tr><td>Rate limits</td><td>429 + <code>Retry-After</code>, plus <code>X-RateLimit-Limit/-Remaining/-Reset</code> headers. Limits in Security &amp; Reliability.</td></tr>
+<tr><td>Timestamps</td><td>UTC ISO-8601 (<code>2026-12-21T19:00:00Z</code>) everywhere; expiry compared server-side with an injected <code>Clock</code>.</td></tr>
+</table>
+
+<h2>Endpoints</h2>
+<table>
+<tr><th>Method &amp; path</th><th>Auth</th><th>Purpose</th><th>Success</th><th>Notable errors</th></tr>
+<tr><td><code>POST /api/v1/links</code></td><td>API key</td><td>Create link (generated code or custom alias)</td><td>201 + Location</td><td>401, 409 alias taken, 422 invalid URL/alias/expiry, 429</td></tr>
+<tr><td><code>GET /api/v1/links</code></td><td>API key</td><td>List own links, cursor-paginated, <code>?status=active|disabled|expired</code></td><td>200</td><td>401, 422 bad limit/cursor</td></tr>
+<tr><td><code>GET /api/v1/links/{id}</code></td><td>API key</td><td>Get one own link</td><td>200</td><td>401, 404 (also for other owners' links — no existence leak)</td></tr>
+<tr><td><code>PATCH /api/v1/links/{id}</code></td><td>API key</td><td>Partial update: title, destination, expiry, disabled flag</td><td>200</td><td>401, 404, 422; cache invalidated on write</td></tr>
+<tr><td><code>DELETE /api/v1/links/{id}</code></td><td>API key</td><td>Soft-delete link; code stops resolving (410)</td><td>204</td><td>401, 404</td></tr>
+<tr><td><code>GET /api/v1/links/{id}/stats</code></td><td>API key</td><td>Analytics: total clicks, daily series (<code>?from&amp;to</code>, max 366 days), top referrers/user agents</td><td>200</td><td>401, 404, 422 bad range</td></tr>
+<tr><td><code>GET /{code}</code></td><td>Public</td><td>Redirect to destination; record click asynchronously</td><td>302 + Location</td><td>404 unknown code, 410 expired/disabled/deleted</td></tr>
+<tr><td><code>GET /actuator/health</code></td><td>Public</td><td>Liveness/readiness (DB + Redis indicators)</td><td>200</td><td>503 when a dependency is down</td></tr>
+</table>
+<div class="note"><b>Reserved root paths:</b> <code>api</code>, <code>actuator</code>, <code>health</code>,
+<code>favicon.ico</code>, <code>robots.txt</code> can never be issued as codes or aliases,
+so the redirect route can never shadow the API.</div>
+
+<h2>Create link — request / response</h2>
+<pre><code>POST /api/v1/links
+X-API-Key: sk_live_9f2...
+Idempotency-Key: 7c9e2f10-4b1a-4d2e-9c01-1234567890ab
+Content-Type: application/json
+
+{
+  "destinationUrl": "https://example.com/a/very/long/path?utm_source=demo",
+  "customAlias": "demo-day",          // optional, 3-32 chars [a-zA-Z0-9-_]
+  "title": "Demo day landing",        // optional, max 200 chars
+  "expiresAt": "2027-01-31T00:00:00Z" // optional, must be in the future
+}
+
+201 Created
+Location: /api/v1/links/018f3c2a-7b1e-7c3d-9a2f-0f1e2d3c4b5a
+{
+  "id": "018f3c2a-7b1e-7c3d-9a2f-0f1e2d3c4b5a",
+  "code": "demo-day",
+  "shortUrl": "https://sho.rt/demo-day",
+  "destinationUrl": "https://example.com/a/very/long/path?utm_source=demo",
+  "title": "Demo day landing",
+  "status": "ACTIVE",
+  "expiresAt": "2027-01-31T00:00:00Z",
+  "createdAt": "2026-12-21T19:05:00Z",
+  "updatedAt": "2026-12-21T19:05:00Z"
+}</code></pre>
+
+<h2>Stats — response</h2>
+<pre><code>GET /api/v1/links/{id}/stats?from=2026-12-01&amp;to=2026-12-21
+
+{
+  "linkId": "018f3c2a-...",
+  "code": "demo-day",
+  "totalClicks": 1284,
+  "daily": [ {"date": "2026-12-20", "clicks": 311}, {"date": "2026-12-21", "clicks": 402} ],
+  "topReferrers": [ {"referrer": "news.ycombinator.com", "clicks": 512} ],
+  "topUserAgents": [ {"userAgent": "Mozilla/5.0 ...", "clicks": 900} ],
+  "generatedAt": "2026-12-21T19:06:00Z"
+}</code></pre>
+<p>Totals combine the durable aggregate table with today's Redis counter, so numbers are
+near-real-time without scanning raw click events. Raw events are never exposed via API
+(they contain hashed IPs and user agents — internal analytics data).</p>
+
+<h2>Error examples</h2>
+<pre><code>422 Unprocessable Content        Content-Type: application/problem+json
+{
+  "type": "https://sho.rt/problems/validation-error",
+  "title": "Validation failed", "status": 422,
+  "detail": "2 fields are invalid", "instance": "/api/v1/links",
+  "errors": [
+    {"pointer": "#/destinationUrl", "detail": "only http and https URLs are allowed"},
+    {"pointer": "#/expiresAt", "detail": "must be in the future"}
+  ]
+}
+
+409 Conflict   alias already taken        401  missing/invalid API key
+404 Not Found  unknown code or link       410  link expired / disabled / deleted
+429 Too Many Requests  + Retry-After: 37  503  dependency unavailable (health only)</code></pre>
+<p>Status-code discipline: 400 = unparseable request, 422 = parsed but invalid values,
+401 = who are you, 403 = known but not allowed (rare here; cross-owner access returns
+404 to avoid leaking existence), 409 = state conflict (alias, idempotency body mismatch).</p>
+
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 4 · PostgreSQL 17 · Redis 7 · REST/OpenAPI 3.1 · Design v1, 2026-12-21</footer>
+</body></html>

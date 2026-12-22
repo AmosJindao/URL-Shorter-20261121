@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Model — URL Shortener Design</title><style>
+body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px} nav a:hover{text-decoration:underline}
+nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0} h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}
+h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}
+pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}
+pre code{background:none;color:inherit;padding:0}
+.note{background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin:14px 0}
+.key{background:#eff6ff;border:1px solid #2563eb;border-radius:8px;padding:10px 14px;margin:14px 0}
+.diagram{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.box{border:2px solid #2563eb;border-radius:8px;padding:10px 12px;background:#eff6ff;text-align:center;font-size:14px;min-width:120px}
+.box small{display:block;color:#555}
+.arrow{font-size:20px;color:#2563eb}
+.tag{display:inline-block;background:#2563eb;color:#fff;border-radius:10px;padding:1px 9px;font-size:12px;margin-right:5px}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}
+</style></head>
+<body><nav><b>URL Shortener — Design</b>
+<a href="index.html">Overview</a><a href="architecture.html">Architecture</a><a href="api.html">APIs</a><a href="algorithms.html">Algorithms</a><a href="data-model.html">Data Model</a><a href="cache.html">Cache</a><a href="security-reliability.html">Security &amp; Reliability</a><a href="orchestration.html">Agentic Orchestration</a></nav>
+<h1>Data Model (PostgreSQL 17)</h1>
+<p>Principles: PostgreSQL is the source of truth; 3NF by default with one deliberate
+denormalization (daily aggregates); constraints in the database, not only in Java;
+<code>TIMESTAMPTZ</code> everywhere; Flyway owns migrations, Hibernate only validates.</p>
+
+<h2>Entity relationships</h2>
+<div class="diagram">
+<div class="box">api_keys<small>1 owner credential</small></div><div class="arrow">1 → N</div>
+<div class="box">links<small>short link</small></div><div class="arrow">1 → N</div>
+<div class="box">click_events<small>raw clicks</small></div>
+</div>
+<div class="diagram">
+<div class="box">links</div><div class="arrow">1 → N</div>
+<div class="box">link_daily_stats<small>per-day aggregates</small></div>
+<div class="box">idempotency_keys<small>create replay guard</small></div>
+</div>
+
+<h2>Table: links (core)</h2>
+<table>
+<tr><th>Column</th><th>Type</th><th>Rules / notes</th></tr>
+<tr><td><code>id</code></td><td>UUID</td><td>PK, UUIDv7 generated in app (time-ordered, index-friendly); public API id</td></tr>
+<tr><td><code>code</code></td><td>VARCHAR(32)</td><td><b>UNIQUE</b>; generated 7-char code or custom alias, one namespace; never reissued</td></tr>
+<tr><td><code>destination_url</code></td><td>VARCHAR(2048)</td><td>NOT NULL; http/https only (CHECK on scheme prefix as defense in depth)</td></tr>
+<tr><td><code>title</code></td><td>VARCHAR(200)</td><td>Nullable</td></tr>
+<tr><td><code>owner_key_id</code></td><td>UUID</td><td>FK → api_keys(id), NOT NULL; ownership for manage/stats</td></tr>
+<tr><td><code>is_custom_alias</code></td><td>BOOLEAN</td><td>Distinguishes alias vs generated for analytics/admin</td></tr>
+<tr><td><code>disabled</code></td><td>BOOLEAN</td><td>Default false; kill switch → 410</td></tr>
+<tr><td><code>expires_at</code></td><td>TIMESTAMPTZ</td><td>Nullable = never expires; CHECK expires_at &gt; created_at</td></tr>
+<tr><td><code>created_at / updated_at</code></td><td>TIMESTAMPTZ</td><td>NOT NULL, default now(); updated_at maintained by app/auditing</td></tr>
+<tr><td><code>deleted_at</code></td><td>TIMESTAMPTZ</td><td>Soft delete; row kept as tombstone so the code is never recycled</td></tr>
+<tr><td><code>version</code></td><td>BIGINT</td><td>Optimistic locking for concurrent PATCH</td></tr>
+</table>
+<pre><code>CREATE SEQUENCE link_code_seq START 1000000;   -- feeds scrambled Base62 generation
+CREATE UNIQUE INDEX ux_links_code ON links (code);
+CREATE INDEX ix_links_owner_created ON links (owner_key_id, created_at DESC, id DESC)
+  WHERE deleted_at IS NULL;                    -- list-my-links keyset pagination
+CREATE INDEX ix_links_expiry ON links (expires_at)
+  WHERE expires_at IS NOT NULL AND deleted_at IS NULL;  -- expiry sweeper</code></pre>
+<p>Redirect lookup is a single unique-index probe on <code>code</code> — the DB fallback
+path stays O(log n) even with Redis down.</p>
+
+<h2>Table: api_keys</h2>
+<table>
+<tr><th>Column</th><th>Type</th><th>Rules / notes</th></tr>
+<tr><td><code>id</code></td><td>UUID</td><td>PK</td></tr>
+<tr><td><code>key_prefix</code></td><td>VARCHAR(12)</td><td>e.g. <code>sk_live_9f2a</code>; shown in UI/logs for identification, indexed</td></tr>
+<tr><td><code>key_hash</code></td><td>CHAR(64)</td><td>SHA-256 hex of the full key, UNIQUE; plaintext shown once at creation, never stored</td></tr>
+<tr><td><code>label</code></td><td>VARCHAR(100)</td><td>Human name for the key</td></tr>
+<tr><td><code>created_at / last_used_at / revoked_at</code></td><td>TIMESTAMPTZ</td><td>Revocation is immediate (auth cache TTL 60 s bounds propagation)</td></tr>
+</table>
+
+<h2>Table: click_events (append-only, partitioned)</h2>
+<table>
+<tr><th>Column</th><th>Type</th><th>Rules / notes</th></tr>
+<tr><td><code>id</code></td><td>BIGINT identity</td><td>PK with occurred_at (partition key)</td></tr>
+<tr><td><code>link_id</code></td><td>UUID</td><td>FK → links(id); indexed with occurred_at</td></tr>
+<tr><td><code>occurred_at</code></td><td>TIMESTAMPTZ</td><td>Monthly range partitions; old partitions detach for retention</td></tr>
+<tr><td><code>referrer_host</code></td><td>VARCHAR(255)</td><td>Host only, not full referrer URL (privacy + cardinality)</td></tr>
+<tr><td><code>user_agent</code></td><td>VARCHAR(512)</td><td>Truncated; parsed categories derived at aggregation time</td></tr>
+<tr><td><code>ip_hash</code></td><td>CHAR(64)</td><td>Salted SHA-256; raw IP never stored</td></tr>
+<tr><td><code>is_bot</code></td><td>BOOLEAN</td><td>Excluded from headline counts</td></tr>
+</table>
+<p>Sizing: at 10M clicks/day and ~200 B/row this is ~2 GB/day raw — which is exactly why
+raw events are retained 90 days and daily aggregates are kept indefinitely.</p>
+
+<h2>Table: link_daily_stats (aggregate)</h2>
+<table>
+<tr><th>Column</th><th>Type</th><th>Rules / notes</th></tr>
+<tr><td><code>link_id, stat_date</code></td><td>UUID, DATE</td><td>Composite PK</td></tr>
+<tr><td><code>clicks, unique_visitors</code></td><td>BIGINT</td><td>Non-bot clicks; uniques estimated from ip_hash distinct count at rollup</td></tr>
+<tr><td><code>top_referrers, top_user_agents</code></td><td>JSONB</td><td>Small top-10 snapshots; JSONB is right here (read whole, never queried inside)</td></tr>
+</table>
+
+<h2>Table: idempotency_keys</h2>
+<table>
+<tr><th>Column</th><th>Type</th><th>Rules / notes</th></tr>
+<tr><td><code>owner_key_id, idem_key</code></td><td>UUID, VARCHAR(128)</td><td>Composite PK; scoped per owner</td></tr>
+<tr><td><code>request_hash</code></td><td>CHAR(64)</td><td>Same key + different body → 409</td></tr>
+<tr><td><code>link_id, created_at</code></td><td>UUID, TIMESTAMPTZ</td><td>Replay returns the original link; rows purged after 24 h</td></tr>
+</table>
+
+<h2>Migrations &amp; integrity rules</h2>
+<ul>
+<li>Flyway versioned migrations (<code>V1__links.sql</code>, <code>V2__api_keys.sql</code>, …); expand-and-contract for changes that must roll back safely.</li>
+<li>Every FK declares ON DELETE behavior explicitly (links keep tombstones; click_events cascade only on hard purge).</li>
+<li>CHECK constraints mirror API validation (scheme, alias pattern length, expiry order) — the DB is the last line, not a trusting bystander.</li>
+<li>Integration tests run against real PostgreSQL via Testcontainers; no H2 substitute for SQL behavior.</li>
+</ul>
+
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 4 · PostgreSQL 17 · Redis 7 · REST/OpenAPI 3.1 · Design v1, 2026-12-21</footer>
+</body></html>

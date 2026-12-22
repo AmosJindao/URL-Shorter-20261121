@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key Algorithms — URL Shortener Design</title><style>
+body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px} nav a:hover{text-decoration:underline}
+nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0} h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}
+h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}
+pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}
+pre code{background:none;color:inherit;padding:0}
+.note{background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin:14px 0}
+.key{background:#eff6ff;border:1px solid #2563eb;border-radius:8px;padding:10px 14px;margin:14px 0}
+.diagram{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.box{border:2px solid #2563eb;border-radius:8px;padding:10px 12px;background:#eff6ff;text-align:center;font-size:14px;min-width:120px}
+.box small{display:block;color:#555}
+.arrow{font-size:20px;color:#2563eb}
+.tag{display:inline-block;background:#2563eb;color:#fff;border-radius:10px;padding:1px 9px;font-size:12px;margin-right:5px}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}
+</style></head>
+<body><nav><b>URL Shortener — Design</b>
+<a href="index.html">Overview</a><a href="architecture.html">Architecture</a><a href="api.html">APIs</a><a href="algorithms.html">Algorithms</a><a href="data-model.html">Data Model</a><a href="cache.html">Cache</a><a href="security-reliability.html">Security &amp; Reliability</a><a href="orchestration.html">Agentic Orchestration</a></nav>
+<h1>Key Algorithms</h1>
+
+<h2>1. Short-code generation (the core algorithm)</h2>
+<div class="key"><b>Choice:</b> PostgreSQL sequence → bijective scramble (Feistel permutation)
+→ Base62 encode, fixed <b>7 characters</b>. Unique by construction (no collision retry),
+non-sequential in appearance (not enumerable), and O(1).</div>
+<pre><code>alphabet = 0-9 A-Z a-z                      // 62 symbols, URL-safe, no look-alike removal
+capacity = 62^7 = 3,521,614,606,208 codes   // ~3.5 trillion
+
+nextCode():
+  n        = nextval('link_code_seq')       // atomic, gap-tolerant, multi-instance safe
+  scrambled = feistelPermute(n + OFFSET, key=CODE_SCRAMBLE_KEY, rounds=4, bits=42)
+  code     = base62Encode(scrambled, width=7, pad with alphabet[0])
+  if code is reserved or profane: recurse   // vanishingly rare, still handled</code></pre>
+<table>
+<tr><th>Approach</th><th>Uniqueness</th><th>Enumerability</th><th>Verdict</th></tr>
+<tr><td>Plain sequential Base62</td><td>Guaranteed</td><td>Trivial: <code>...aab, ...aac</code> — anyone can crawl every link and count total volume</td><td>Rejected</td></tr>
+<tr><td>Random 7 chars + unique-check retry</td><td>Probabilistic; at 1M links ~13% chance <i>some</i> collision has occurred, each insert retries with p ≈ n/62<sup>7</sup></td><td>Not enumerable</td><td>Workable, but needs retry loop + DB round-trip on clash</td></tr>
+<tr><td><b>Sequence + Feistel scramble + Base62</b></td><td><b>Guaranteed</b> (permutation is a bijection)</td><td>Consecutive inputs produce unrelated-looking codes</td><td><b>Chosen</b></td></tr>
+<tr><td>Hash of URL, truncated</td><td>Collisions + same URL ⇒ same code (breaks per-campaign analytics, assumption A3)</td><td>—</td><td>Rejected</td></tr>
+</table>
+<p>Notes: the scramble key is configuration, not a secret the security depends on —
+codes are public handles, not credentials; unguessability only needs to defeat casual
+enumeration, and rate limiting + 404 negative caching bound probing. Sequence gaps
+(rolled-back transactions) are harmless. When <code>n</code> approaches 62<sup>7</sup>,
+widening to 8 chars is a config change; old 7-char codes keep resolving because lookup
+is by exact code string, not by decoding.</p>
+
+<h2>2. Custom alias validation</h2>
+<ul>
+<li>Pattern <code>^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$</code> (3–32 chars), case-sensitive, stored as given.</li>
+<li>Reserved words rejected (422): <code>api, actuator, health, admin, login, www, sho.rt</code> host parts, etc.</li>
+<li>Uniqueness enforced by the same unique index as generated codes — one namespace, no alias/code collision class. Race between two creators: one INSERT wins, the other gets 409 from the constraint, never a duplicate.</li>
+</ul>
+
+<h2>3. Destination URL validation &amp; normalization</h2>
+<ul>
+<li>Parse with <code>java.net.URI</code>; scheme allowlist <b>http/https only</b> (blocks <code>javascript:</code>, <code>data:</code>, <code>file:</code> open-redirect/XSS vectors).</li>
+<li>Host required; max length 2048 chars; no embedded credentials (<code>user:pass@host</code> rejected — classic phishing disguise).</li>
+<li>Normalize for storage: lowercase scheme/host, IDN → punycode, default port removed, fragment kept (browsers handle it client-side). Path/query preserved byte-for-byte — rewriting them breaks signed URLs.</li>
+<li>Server never fetches the destination (no SSRF surface, no slowloris-by-proxy). Optional future check: domain denylist / Safe Browsing at creation time.</li>
+</ul>
+
+<h2>4. Expiry &amp; lifecycle</h2>
+<pre><code>status derived, not stored as truth:  DELETED (deleted_at) &gt; DISABLED (disabled flag)
+                                      &gt; EXPIRED (expires_at &lt;= now) &gt; ACTIVE
+redirect: ACTIVE → 302 · EXPIRED/DISABLED/DELETED → 410 · unknown → 404
+cache TTL is capped at time-to-expiry, so a cached entry can never outlive the link.
+nightly job: hard-purge links deleted &gt; 90 days ago (code stays tombstoned, never reissued).</code></pre>
+<p>Codes are <b>never reissued</b> after deletion/expiry — a recycled code silently
+retargeting old shared links is a correctness and trust failure.</p>
+
+<h2>5. Click counting &amp; aggregation</h2>
+<pre><code>on redirect (async, off hot path):
+  INCR clicks:{code}:{yyyy-MM-dd} in Redis        // near-real-time total, TTL 48 h
+  enqueue ClickEvent(link_id, ts, referrer_host, ua, ip_hash)
+worker: batch-insert events every 1 s or 500 rows → click_events
+nightly (and on-demand for today): roll events into link_daily_stats
+stats API = SUM(link_daily_stats) + today's Redis counter</code></pre>
+<p>IP addresses are stored only as salted SHA-256 hashes (unique-visitor estimation
+without retaining raw IPs). Known bots (empty UA, obvious crawler signatures) are
+flagged <code>is_bot</code> and excluded from headline counts, kept for audit.</p>
+
+<h2>6. Rate limiting (Redis, atomic)</h2>
+<p>Sliding-window counter per identity using a single Lua script (check-and-increment
+must be atomic; naive <code>INCR</code> then <code>EXPIRE</code> races and can leave a
+key with no TTL that throttles a user forever).</p>
+<table>
+<tr><th>Endpoint</th><th>Identity</th><th>Limit</th></tr>
+<tr><td>POST /api/v1/links</td><td>API key</td><td>60 / minute, 1,000 / day</td></tr>
+<tr><td>GET /api/v1/*</td><td>API key</td><td>300 / minute</td></tr>
+<tr><td>GET /{code} (404s only)</td><td>IP</td><td>100 unknown codes / minute → 429 (enumeration brake; successful redirects unlimited)</td></tr>
+</table>
+
+<h2>7. Cache stampede protection</h2>
+<p>Single-flight loading: on a cache miss for a hot code, one request loads from
+PostgreSQL while concurrent requests wait briefly for the cached value (per-key lock
+with token-checked release, 5 s lock TTL). Combined with TTL jitter (±10%) so keys
+written together do not expire together. Details in <a href="cache.html">Cache Design</a>.</p>
+
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 4 · PostgreSQL 17 · Redis 7 · REST/OpenAPI 3.1 · Design v1, 2026-12-21</footer>
+</body></html>

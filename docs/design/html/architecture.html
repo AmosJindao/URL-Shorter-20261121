@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture — URL Shortener Design</title><style>
+body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px} nav a:hover{text-decoration:underline}
+nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0} h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}
+h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}
+pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}
+pre code{background:none;color:inherit;padding:0}
+.note{background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin:14px 0}
+.key{background:#eff6ff;border:1px solid #2563eb;border-radius:8px;padding:10px 14px;margin:14px 0}
+.diagram{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.box{border:2px solid #2563eb;border-radius:8px;padding:10px 12px;background:#eff6ff;text-align:center;font-size:14px;min-width:120px}
+.box small{display:block;color:#555}
+.arrow{font-size:20px;color:#2563eb}
+.tag{display:inline-block;background:#2563eb;color:#fff;border-radius:10px;padding:1px 9px;font-size:12px;margin-right:5px}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}
+</style></head>
+<body><nav><b>URL Shortener — Design</b>
+<a href="index.html">Overview</a><a href="architecture.html">Architecture</a><a href="api.html">APIs</a><a href="algorithms.html">Algorithms</a><a href="data-model.html">Data Model</a><a href="cache.html">Cache</a><a href="security-reliability.html">Security &amp; Reliability</a><a href="orchestration.html">Agentic Orchestration</a></nav>
+<h1>Architecture</h1>
+<p>Style: <b>modular monolith</b> — one deployable Spring Boot application with strict
+package boundaries. Microservices would add network, deployment, and consistency cost
+that a 2–3 day prototype (and honestly, this product at this scale) does not earn.
+Boundaries are drawn so a module can be extracted later without a rewrite.</p>
+
+<h2>1. System context</h2>
+<div class="diagram">
+<div class="box">Link creator<small>API client / curl</small></div><div class="arrow">→</div>
+<div class="box">URL Shortener<small>Spring Boot 4, Java 21</small></div><div class="arrow">→</div>
+<div class="box">Visitor browser<small>302 to destination</small></div>
+</div>
+<div class="diagram">
+<div class="box">URL Shortener</div><div class="arrow">→</div>
+<div class="box">PostgreSQL 17<small>source of truth</small></div>
+<div class="box">Redis 7<small>cache + rate limit + counters</small></div>
+<div class="box">Actuator / OTel<small>health, metrics, traces</small></div>
+</div>
+<p>External actors: <b>creator</b> (authenticated by API key, manages links and reads
+analytics) and <b>visitor</b> (unauthenticated, only follows <code>GET /{code}</code>).
+The destination site is never fetched by the server — there is no server-side request
+to user-supplied URLs, which removes the classic SSRF surface by design.</p>
+
+<h2>2. Building blocks (packages)</h2>
+<table>
+<tr><th>Module</th><th>Responsibility</th><th>Depends on</th></tr>
+<tr><td><code>link</code></td><td>Create/list/get/update/delete links; code generation; alias and URL validation</td><td><code>identity</code>, cache</td></tr>
+<tr><td><code>redirect</code></td><td>Hot path: resolve code → 302/404/410; emits click event</td><td>cache, <code>analytics</code> (async only)</td></tr>
+<tr><td><code>analytics</code></td><td>Async click recording, daily aggregation, stats queries</td><td>DB, Redis counters</td></tr>
+<tr><td><code>identity</code></td><td>API-key authentication (hashed keys), ownership checks, rate-limit identity</td><td>DB, Redis</td></tr>
+<tr><td><code>shared</code></td><td>ProblemDetail error handling, config properties, clock, tracing, cache config</td><td>—</td></tr>
+</table>
+<p>Rules: controllers are thin; business rules live in services; entities never leak
+into API responses (DTO records only); modules talk through service interfaces, not
+each other's repositories. Architecture tests (ArchUnit) enforce package boundaries in CI.</p>
+
+<h2>3. Runtime view — create link</h2>
+<pre><code>POST /api/v1/links  (X-API-Key, optional Idempotency-Key)
+  → authenticate API key (hash lookup, cached)
+  → rate-limit check (Redis, per API key)
+  → validate URL + alias/expiry (422 on failure)
+  → generate code (sequence → scramble → Base62) or check alias uniqueness
+  → INSERT into links (unique constraint is the final arbiter; 409 on alias clash)
+  → write-through cache link:{code}   → 201 Created + Location</code></pre>
+
+<h2>4. Runtime view — redirect (hot path)</h2>
+<pre><code>GET /{code}
+  → GET link:{code} from Redis
+      hit, active, not expired → 302 Location: destination   (no DB touch)
+      hit, disabled/expired    → 410 Gone
+      negative-cache hit       → 404
+      miss → single-flight load from PostgreSQL
+               found → populate cache (TTL capped by expiry) → 302 / 410
+               absent → negative-cache 60 s → 404
+      Redis error/timeout → fall back to PostgreSQL (slower, still correct)
+  → click event handed to async pipeline (bounded queue, batch insert);
+    Redis counter INCR for near-real-time totals. Failure here never changes the 302.</code></pre>
+
+<h2>5. Deployment view</h2>
+<table>
+<tr><th>Environment</th><th>Topology</th></tr>
+<tr><td>Local / demo</td><td>Docker Compose: <code>app</code> (multi-stage JRE image, non-root), <code>postgres:17</code>, <code>redis:7</code> with healthchecks and named volumes; Flyway migrates on startup</td></tr>
+<tr><td>CI</td><td>GitHub Actions: build → unit tests → Testcontainers integration tests (real PostgreSQL + Redis) → image build → dependency/secret scan</td></tr>
+<tr><td>Production-shaped</td><td>Stateless app replicas behind a load balancer; managed PostgreSQL (PITR backups) and Redis (AOF, maxmemory + allkeys-lru); config/secrets via environment; TLS terminated at the edge</td></tr>
+</table>
+<p>The app is stateless: all shared state is in PostgreSQL/Redis, so replicas scale
+horizontally. The only in-process state is the bounded click-event queue, whose loss
+window on crash is accepted and documented (analytics, not money).</p>
+
+<h2>6. Architecture decisions (ADRs, summary)</h2>
+<table>
+<tr><th>ID</th><th>Decision</th><th>Alternatives rejected</th><th>Consequence</th></tr>
+<tr><td>ADR-1</td><td>Modular monolith, one deployable</td><td>Microservices per module</td><td>Simple ops/transactions now; extraction seams kept via package boundaries</td></tr>
+<tr><td>ADR-2</td><td>PostgreSQL source of truth; Redis cache-aside</td><td>Redis as primary store; DB-only reads</td><td>Durability + fast redirects; must design invalidation (see Cache)</td></tr>
+<tr><td>ADR-3</td><td>302, not 301</td><td>301 permanent</td><td>Analytics and expiry/edit keep working; slightly more redirect traffic</td></tr>
+<tr><td>ADR-4</td><td>Sequence + scramble + Base62 codes</td><td>Pure random + retry; plain sequential Base62; UUID</td><td>Unique by construction, non-enumerable, fixed 7 chars (see Algorithms)</td></tr>
+<tr><td>ADR-5</td><td>Async click pipeline + daily aggregates</td><td>Synchronous insert per click; counter column only</td><td>Redirect never waits on analytics; stats are eventually consistent</td></tr>
+<tr><td>ADR-6</td><td>API keys (hashed), no user accounts in prototype</td><td>OAuth/JWT user system; anonymous creation</td><td>Smallest auth that gives ownership + abuse control; JWT can layer on later</td></tr>
+<tr><td>ADR-7</td><td>Flyway migrations own the schema; Hibernate <code>ddl-auto: validate</code></td><td>Hibernate auto-DDL</td><td>Reviewable, reversible schema change; no surprise DDL in production</td></tr>
+</table>
+
+<h2>7. Risks &amp; technical debt (named)</h2>
+<ul>
+<li><b>Click loss on crash:</b> bounded in-memory queue drops unflushed events. Mitigation path: Redis Streams / outbox table if analytics become billing-grade.</li>
+<li><b>Single Redis:</b> cache loss = cold cache stampede on PostgreSQL. Mitigated by single-flight loading, negative caching, and DB indexes; production uses managed Redis with persistence.</li>
+<li><b>Abuse:</b> shorteners are phishing infrastructure. Rate limits + scheme allowlist + disable switch now; domain denylist / Safe Browsing check is the named next step.</li>
+<li><b>Code-space exhaustion:</b> 7 chars = 3.52 trillion codes; monitoring sequence headroom and moving to 8 chars is a config change, not a redesign.</li>
+</ul>
+
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 4 · PostgreSQL 17 · Redis 7 · REST/OpenAPI 3.1 · Design v1, 2026-12-21</footer>
+</body></html>

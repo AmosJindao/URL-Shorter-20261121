@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic Orchestration — URL Shortener Design</title><style>
+body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px} nav a:hover{text-decoration:underline}
+nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0} h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}
+h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}
+pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}
+pre code{background:none;color:inherit;padding:0}
+.note{background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin:14px 0}
+.key{background:#eff6ff;border:1px solid #2563eb;border-radius:8px;padding:10px 14px;margin:14px 0}
+.diagram{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.box{border:2px solid #2563eb;border-radius:8px;padding:10px 12px;background:#eff6ff;text-align:center;font-size:14px;min-width:120px}
+.box small{display:block;color:#555}
+.arrow{font-size:20px;color:#2563eb}
+.tag{display:inline-block;background:#2563eb;color:#fff;border-radius:10px;padding:1px 9px;font-size:12px;margin-right:5px}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}
+</style></head>
+<body><nav><b>URL Shortener — Design</b>
+<a href="index.html">Overview</a><a href="architecture.html">Architecture</a><a href="api.html">APIs</a><a href="algorithms.html">Algorithms</a><a href="data-model.html">Data Model</a><a href="cache.html">Cache</a><a href="security-reliability.html">Security &amp; Reliability</a><a href="orchestration.html">Agentic Orchestration</a></nav>
+<h1>Agentic SDLC Orchestration Design</h1>
+<p>The assignment's differentiator: not linear prompt chaining, but a <b>stateful,
+governed workflow</b> — explicit dependency graph, entry/exit gates, parallel paths
+with synchronization, human approval for high-impact actions, bounded retries,
+fallback/rollback/safe-stop, policy guardrails, audit-grade traceability, and
+re-planning when upstream outputs change. Agents execute; humans approve and own quality.</p>
+
+<h2>Dependency graph (stages, gates, parallelism)</h2>
+<pre><code>requirements ──gate G1──▶ architecture ──gate G2──▶ planning ──▶ scaffolding
+      │                        │                                        │
+      │                        ├─▶ api-contract ──┐                     ▼
+      │                        ├─▶ data-model ────┤              implementation
+      │                        └─▶ cache-design ──┘              (per feature slice)
+      │                             (parallel, sync at G3)              │
+      ▼                                                                 ▼
+ ambiguity log                                              tests + acceptance verification
+ (assumptions A1-A6)                                                    │ gate G4
+                                                                        ▼
+                                              security review ──▶ release readiness ──gate G5──▶ deploy
+                                              (parallel with docs)        │
+                                                                          ▼
+                                                              engineering summary + metrics</code></pre>
+<table>
+<tr><th>Gate</th><th>Entry criteria</th><th>Exit criteria (evidence, not assertion)</th><th>Human approval?</th></tr>
+<tr><td>G1 Requirements</td><td>Brief received</td><td>Scope, assumptions, ambiguity log written; acceptance criteria per feature</td><td>Yes — scope/assumptions</td></tr>
+<tr><td>G2 Architecture</td><td>G1 passed</td><td>Architecture + ADRs + API/data/cache design in <code>docs/design/html/</code></td><td>Yes — stack &amp; trade-offs</td></tr>
+<tr><td>G3 Design sync</td><td>API, data, cache designs drafted in parallel</td><td>Cross-check: every API field maps to a column/cache key; no orphan requirements</td><td>No (agent-verified, human-visible)</td></tr>
+<tr><td>G4 Feature done</td><td>Feature slice implemented</td><td>Unit + Testcontainers integration tests green; acceptance criteria each mapped to a test</td><td>No, unless criteria changed</td></tr>
+<tr><td>G5 Release</td><td>All slices G4, security review done</td><td>CI green, image built, runbook + rollback steps written, summary drafted</td><td><b>Yes — deploy / publish</b></td></tr>
+</table>
+
+<h2>Controlled autonomy boundaries</h2>
+<table>
+<tr><th>Agent may do autonomously</th><th>Requires human approval first</th><th>Never</th></tr>
+<tr><td>Draft docs/designs, write code + tests in a branch, run builds/tests locally, refactor within approved design, fix failing tests</td>
+<td>Change stack/scope, destructive schema change, add external/paid service, deploy or publish, weaken a security control, merge to main</td>
+<td>Commit secrets, delete data/branches without instruction, bypass a failing gate, silently change approved requirements</td></tr>
+</table>
+
+<h2>Retries, fallback, rollback, safe-stop</h2>
+<ul>
+<li><b>Bounded retries:</b> a failing step retries at most 3 times with a changed approach each time (not the same command louder); then it stops and reports with evidence.</li>
+<li><b>Fallback:</b> if a preferred tool/skill path fails, fall back to the simpler approved path (e.g. cache-aside manual code if the cache abstraction misbehaves) and record the substitution.</li>
+<li><b>Rollback:</b> every stage works on a branch (<code>dev_1</code>) with small commits; rollback = revert commit / discard branch. Schema changes use expand-and-contract so code rollback never needs a data rollback.</li>
+<li><b>Safe-stop:</b> on ambiguity that changes scope, a security concern, or a gate failure the agent cannot resolve, work halts at the last green state and the human gets: what stopped, where, options, and how to resume.</li>
+<li><b>Re-planning:</b> when an upstream artifact changes (requirement, ADR, API contract), downstream artifacts are diffed against it, affected tasks are re-opened, and the traceability matrix is updated — never silently diverged from.</li>
+</ul>
+
+<h2>Traceability &amp; audit</h2>
+<ul>
+<li>Stable IDs: requirements (FR/NFR), assumptions (A1–A6), decisions (ADR-1…7), gates (G1–G5); design docs, commits, and tests cite the IDs they implement.</li>
+<li>Decision lineage: every significant choice records options weighed and why the loser lost (ADR table in Architecture).</li>
+<li>Each stage leaves a reviewable artifact in the repo (docs, code, test reports) — the git history <i>is</i> the audit log; commit messages cite stage + gate.</li>
+<li>Skills used per stage are recorded in <code>skills/SOURCES.md</code> with source repo and commit, so agent behavior is reproducible and reviewable.</li>
+</ul>
+
+<h2>Process reliability metrics (tracked per run)</h2>
+<table>
+<tr><th>Metric</th><th>Definition</th><th>Why it matters</th></tr>
+<tr><td>Stage success rate</td><td>Gates passed first time / total gate attempts</td><td>Where the process, not the code, is weak</td></tr>
+<tr><td>Retry / rollback frequency</td><td>Count per stage</td><td>Signals unclear requirements or fragile tooling</td></tr>
+<tr><td>MTTR</td><td>Time from failure detected to green again</td><td>Recovery quality under controlled autonomy</td></tr>
+<tr><td>End-to-end latency</td><td>Brief → release-ready, and per-stage durations</td><td>Where human wait vs agent work time goes</td></tr>
+<tr><td>Human interventions</td><td>Approvals, corrections, overrides per stage</td><td>Calibrates autonomy boundaries honestly</td></tr>
+</table>
+
+<h2>Three scenarios, one pipeline</h2>
+<table>
+<tr><th>Scenario</th><th>How the pipeline handles it</th></tr>
+<tr><td>Greenfield</td><td>Full graph above: requirements → architecture → parallel design → slices → release. This document set is the G2 output.</td></tr>
+<tr><td>Brownfield</td><td>Entry gate adds codebase exploration (map modules, data flow, conventions) and characterization tests <i>before</i> design; changes are framed as diffs against existing ADRs, with regression tests as the G4 evidence.</td></tr>
+<tr><td>Ambiguous</td><td>Ambiguity log + assumption table (A1–A6) at G1; the agent proposes defaults with reversal costs and proceeds only on human nod for scope-changing ones; assumptions stay visible in every downstream artifact they affect.</td></tr>
+</table>
+
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 4 · PostgreSQL 17 · Redis 7 · REST/OpenAPI 3.1 · Design v1, 2026-12-21</footer>
+</body></html>

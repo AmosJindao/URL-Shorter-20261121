@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cache Design — URL Shortener Design</title><style>
+body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px} nav a:hover{text-decoration:underline}
+nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0} h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}
+h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}
+pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}
+pre code{background:none;color:inherit;padding:0}
+.note{background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin:14px 0}
+.key{background:#eff6ff;border:1px solid #2563eb;border-radius:8px;padding:10px 14px;margin:14px 0}
+.diagram{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.box{border:2px solid #2563eb;border-radius:8px;padding:10px 12px;background:#eff6ff;text-align:center;font-size:14px;min-width:120px}
+.box small{display:block;color:#555}
+.arrow{font-size:20px;color:#2563eb}
+.tag{display:inline-block;background:#2563eb;color:#fff;border-radius:10px;padding:1px 9px;font-size:12px;margin-right:5px}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}
+</style></head>
+<body><nav><b>URL Shortener — Design</b>
+<a href="index.html">Overview</a><a href="architecture.html">Architecture</a><a href="api.html">APIs</a><a href="algorithms.html">Algorithms</a><a href="data-model.html">Data Model</a><a href="cache.html">Cache</a><a href="security-reliability.html">Security &amp; Reliability</a><a href="orchestration.html">Agentic Orchestration</a></nav>
+<h1>Cache Design (Redis 7)</h1>
+<p>Pattern: <b>cache-aside</b> with write-through on create/update and explicit
+invalidation on delete/disable. PostgreSQL remains the source of truth; Redis can be
+flushed at any time and the system stays correct (just slower while it warms).
+Every key has a TTL — no exceptions — and TTLs carry ±10% jitter.</p>
+
+<h2>Key schema, value, and expire times</h2>
+<table>
+<tr><th>Key pattern</th><th>Type / value</th><th>TTL (expire time)</th><th>Invalidation</th></tr>
+<tr><td><code>link:{code}</code></td><td>String, JSON: destinationUrl, status, expiresAt, linkId</td><td><b>24 h</b>, capped at time-to-expiry if sooner</td><td>Deleted/rewritten on PATCH, DELETE, disable</td></tr>
+<tr><td><code>link:miss:{code}</code></td><td>String <code>"1"</code> (negative cache)</td><td><b>60 s</b></td><td>Deleted if that code/alias is created</td></tr>
+<tr><td><code>apikey:{sha256}</code></td><td>String, JSON: keyId, label, revoked flag</td><td><b>60 s</b></td><td>Deleted on revoke; short TTL bounds revocation lag</td></tr>
+<tr><td><code>clicks:{code}:{yyyy-MM-dd}</code></td><td>Counter (INCR)</td><td><b>48 h</b></td><td>Expires naturally after daily rollup</td></tr>
+<tr><td><code>stats:{linkId}:{from}:{to}</code></td><td>String, JSON stats response</td><td><b>60 s</b></td><td>TTL only (staleness budget: 1 minute)</td></tr>
+<tr><td><code>rl:create:{apiKeyId}:{window}</code></td><td>Sorted set / counter (Lua sliding window)</td><td><b>Window + 60 s</b></td><td>Expires with the window</td></tr>
+<tr><td><code>rl:miss404:{ip}:{window}</code></td><td>Counter</td><td><b>Window + 60 s</b></td><td>Expires with the window</td></tr>
+<tr><td><code>lock:link:{code}</code></td><td>String, random token (single-flight load lock)</td><td><b>5 s</b></td><td>Token-checked Lua delete by the holder only</td></tr>
+<tr><td><code>idem:{apiKeyId}:{idemKey}</code></td><td>String, linkId (fast replay path)</td><td><b>24 h</b></td><td>DB idempotency_keys table is the durable backstop</td></tr>
+</table>
+<p>Key design rules: namespaced prefix per concern; the code/identity that varies the
+result is always in the key (a key missing its owner dimension is a data leak);
+schema version can be added as <code>link:v2:{code}</code> to invalidate a whole
+namespace atomically when the cached shape changes.</p>
+
+<h2>Why these TTLs (staleness budget)</h2>
+<table>
+<tr><th>Data</th><th>Allowed staleness</th><th>Reasoning</th></tr>
+<tr><td>Redirect target</td><td>0 for edits (explicit invalidation), TTL is only a safety net</td><td>A changed destination must take effect immediately; 24 h TTL bounds damage if an invalidation is ever lost</td></tr>
+<tr><td>Unknown code</td><td>60 s</td><td>Stops enumeration scans from hammering PostgreSQL, while a just-created alias resolves within a minute even if the delete is missed</td></tr>
+<tr><td>API-key auth</td><td>60 s</td><td>Revoked key stops working within a minute without a DB hit per request</td></tr>
+<tr><td>Stats</td><td>60 s</td><td>Analytics are eventually consistent by design (assumption A6)</td></tr>
+</table>
+
+<h2>Memory sizing</h2>
+<p>One cached link ≈ 250 B with overhead. 1M hot links ≈ 250 MB. Redis runs with
+<code>maxmemory</code> set and <code>allkeys-lru</code> eviction: under pressure the
+coldest links evict and simply reload from PostgreSQL — eviction is a performance
+event, never a correctness event. Hit rate, evictions, and memory are exported as metrics;
+a falling hit rate with rising memory means the key space, not the TTL, is the problem.</p>
+
+<h2>Failure behavior (graceful degradation)</h2>
+<table>
+<tr><th>Failure</th><th>Behavior</th></tr>
+<tr><td>Redis timeout/error on redirect</td><td>Fall back to PostgreSQL unique-index lookup; redirect still succeeds, latency rises. Cache errors are logged/metered, never returned as 500.</td></tr>
+<tr><td>Redis down for rate limiting</td><td>Fail open for redirects; fail closed (503) for link creation — creation is the abuse vector, redirect availability is the product.</td></tr>
+<tr><td>Redis flushed / cold start</td><td>Single-flight loading prevents a thundering herd on hot codes; negative caching absorbs scans; cache warms from real traffic.</td></tr>
+<tr><td>Stale entry after edit</td><td>Write path deletes/rewrites <code>link:{code}</code> in the same request; TTL cap by expiry prevents serving an expired link from cache.</td></tr>
+</table>
+
+<h2>Serialization</h2>
+<p>JSON values with explicit DTO shapes (never JDK serialization — opaque blobs that
+break on schema change). Keys are plain strings so <code>redis-cli</code> inspection
+during an incident shows exactly what the app sees.</p>
+
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 4 · PostgreSQL 17 · Redis 7 · REST/OpenAPI 3.1 · Design v1, 2026-12-21</footer>
+</body></html>

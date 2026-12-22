@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview — URL Shortener Design</title><style>
+body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px} nav a:hover{text-decoration:underline}
+nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0} h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}
+h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}
+pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}
+pre code{background:none;color:inherit;padding:0}
+.note{background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin:14px 0}
+.key{background:#eff6ff;border:1px solid #2563eb;border-radius:8px;padding:10px 14px;margin:14px 0}
+.diagram{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.box{border:2px solid #2563eb;border-radius:8px;padding:10px 12px;background:#eff6ff;text-align:center;font-size:14px;min-width:120px}
+.box small{display:block;color:#555}
+.arrow{font-size:20px;color:#2563eb}
+.tag{display:inline-block;background:#2563eb;color:#fff;border-radius:10px;padding:1px 9px;font-size:12px;margin-right:5px}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}
+</style></head>
+<body><nav><b>URL Shortener — Design</b>
+<a href="index.html">Overview</a><a href="architecture.html">Architecture</a><a href="api.html">APIs</a><a href="algorithms.html">Algorithms</a><a href="data-model.html">Data Model</a><a href="cache.html">Cache</a><a href="security-reliability.html">Security &amp; Reliability</a><a href="orchestration.html">Agentic Orchestration</a></nav>
+<h1>URL Shortener — System Design</h1>
+<p><span class="tag">Greenfield</span><span class="tag">Brownfield-ready</span><span class="tag">Ambiguity handled explicitly</span></p>
+<p>A production-shaped prototype: create short links (generated code or custom alias),
+redirect fast, expire/disable links, and report click analytics — built by an agentic
+SDLC with human approval gates (see <a href="orchestration.html">Agentic Orchestration</a>).</p>
+
+<div class="key"><b>One-sentence architecture:</b> a modular-monolith Spring Boot service;
+PostgreSQL is the source of truth, Redis is a cache-aside accelerator and rate limiter
+on the redirect hot path, and click analytics are recorded asynchronously so they can
+never slow down or break a redirect.</div>
+
+<h2>Design documents</h2>
+<table>
+<tr><th>Document</th><th>Covers</th></tr>
+<tr><td><a href="architecture.html">Architecture</a></td><td>Context, components, runtime flows, deployment, decisions (ADRs), quality targets</td></tr>
+<tr><td><a href="api.html">APIs</a></td><td>REST resources, status codes, RFC 9457 errors, auth, idempotency, pagination, examples</td></tr>
+<tr><td><a href="algorithms.html">Key Algorithms</a></td><td>Short-code generation, alias rules, URL validation, expiry, click counting, rate limiting</td></tr>
+<tr><td><a href="data-model.html">Data Model</a></td><td>Key tables, columns, constraints, indexes, partitioning, retention, migrations</td></tr>
+<tr><td><a href="cache.html">Cache Design</a></td><td>Redis key schema, value shapes, TTL / expire times, invalidation, stampede and failure behavior</td></tr>
+<tr><td><a href="security-reliability.html">Security &amp; Reliability</a></td><td>Threat model, abuse controls, SLOs, observability, failure modes, scaling path</td></tr>
+<tr><td><a href="orchestration.html">Agentic Orchestration</a></td><td>SDLC dependency graph, entry/exit gates, approvals, retries, rollback, audit, metrics, re-planning</td></tr>
+</table>
+
+<h2>Scope</h2>
+<table>
+<tr><th>In scope (prototype)</th><th>Out of scope (named, not silently dropped)</th></tr>
+<tr><td>Create link (generated 7-char code or custom alias), optional expiry, optional title</td>
+<td>User registration / OAuth login UI; billing; teams</td></tr>
+<tr><td>Redirect <code>GET /{code}</code> with 302, disabled/expired handling (410)</td>
+<td>QR codes, link-in-bio pages, A/B destination splitting</td></tr>
+<tr><td>List / get / update / delete own links (API-key auth)</td>
+<td>Geo-IP enrichment, bot classification beyond basic UA filtering</td></tr>
+<tr><td>Click analytics: total, per-day series, top referrers / user agents</td>
+<td>Real-time streaming analytics, Kafka, data warehouse export</td></tr>
+<tr><td>Rate limiting, abuse controls, health/metrics, Docker Compose, CI</td>
+<td>Kubernetes, multi-region, custom domains / TLS provisioning</td></tr>
+</table>
+
+<h2>Assumptions where the brief is ambiguous</h2>
+<p>Each assumption is reversible and recorded so a reviewer can challenge it; none is buried in code.</p>
+<table>
+<tr><th>#</th><th>Ambiguity</th><th>Assumption</th><th>Why / reversal cost</th></tr>
+<tr><td>A1</td><td>Who may create links?</td><td>API key required for create/manage; redirect is public. No anonymous creation.</td><td>Abuse control and ownership for analytics. Adding anonymous tier later = one auth rule + stricter limits.</td></tr>
+<tr><td>A2</td><td>301 or 302 redirect?</td><td><b>302 Found</b> + <code>Cache-Control: private, max-age=0</code></td><td>301 is cached by browsers forever: analytics stop and edits/expiry never take effect.</td></tr>
+<tr><td>A3</td><td>Same long URL shortened twice?</td><td>Two distinct links (per owner), unless the client sends an <code>Idempotency-Key</code>.</td><td>Different campaigns need separate analytics for the same destination.</td></tr>
+<tr><td>A4</td><td>Link lifetime?</td><td>No expiry by default; optional <code>expiresAt</code>. Expired/disabled → <b>410 Gone</b>, unknown code → 404.</td><td>410 tells clients/search engines the link existed and is finished.</td></tr>
+<tr><td>A5</td><td>Scale target?</td><td>Prototype sized for ~1M links, ~10M clicks/day design headroom; single region.</td><td>Drives cache/TTL and partitioning choices; scale-out path in Security &amp; Reliability.</td></tr>
+<tr><td>A6</td><td>Analytics accuracy?</td><td>Eventually consistent: counts may lag seconds; a click is never allowed to fail a redirect.</td><td>Redirect latency/availability outrank exact real-time counts.</td></tr>
+</table>
+
+<h2>Quality targets (design drivers)</h2>
+<table>
+<tr><th>Attribute</th><th>Target</th><th>Main mechanism</th></tr>
+<tr><td>Redirect latency</td><td>p95 &lt; 50 ms server-side on cache hit</td><td>Redis cache-aside, no DB or analytics write on the hot path</td></tr>
+<tr><td>Redirect availability</td><td>Works when Redis is down (slower); works when analytics is down</td><td>Graceful cache failure → PostgreSQL fallback; async click pipeline</td></tr>
+<tr><td>Correctness</td><td>A code maps to exactly one destination; expired/disabled never redirect</td><td>Unique constraint on <code>code</code>; expiry checked in cache value and DB</td></tr>
+<tr><td>Abuse resistance</td><td>Rate-limited creation; no open-redirect to dangerous schemes; codes not enumerable</td><td>Redis rate limits, URL validation, scrambled code generation</td></tr>
+<tr><td>Operability</td><td>Health, metrics, structured logs, trace IDs on every request</td><td>Spring Actuator + Micrometer/OpenTelemetry</td></tr>
+</table>
+
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 4 · PostgreSQL 17 · Redis 7 · REST/OpenAPI 3.1 · Design v1, 2026-12-21</footer>
+</body></html>

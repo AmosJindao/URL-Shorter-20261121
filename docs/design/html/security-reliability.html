@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security & Reliability — URL Shortener Design</title><style>
+body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px} nav a:hover{text-decoration:underline}
+nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0} h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}
+h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}
+pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}
+pre code{background:none;color:inherit;padding:0}
+.note{background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin:14px 0}
+.key{background:#eff6ff;border:1px solid #2563eb;border-radius:8px;padding:10px 14px;margin:14px 0}
+.diagram{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.box{border:2px solid #2563eb;border-radius:8px;padding:10px 12px;background:#eff6ff;text-align:center;font-size:14px;min-width:120px}
+.box small{display:block;color:#555}
+.arrow{font-size:20px;color:#2563eb}
+.tag{display:inline-block;background:#2563eb;color:#fff;border-radius:10px;padding:1px 9px;font-size:12px;margin-right:5px}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}
+</style></head>
+<body><nav><b>URL Shortener — Design</b>
+<a href="index.html">Overview</a><a href="architecture.html">Architecture</a><a href="api.html">APIs</a><a href="algorithms.html">Algorithms</a><a href="data-model.html">Data Model</a><a href="cache.html">Cache</a><a href="security-reliability.html">Security &amp; Reliability</a><a href="orchestration.html">Agentic Orchestration</a></nav>
+<h1>Security &amp; Reliability</h1>
+
+<h2>Threat model (abridged)</h2>
+<table>
+<tr><th>Threat</th><th>Vector</th><th>Control in this design</th></tr>
+<tr><td>Phishing / malware distribution</td><td>Short link hides a malicious destination</td><td>API-key-only creation, rate limits, scheme allowlist, no embedded credentials, disable kill-switch; named next step: domain denylist / Safe Browsing lookup at creation</td></tr>
+<tr><td>Link enumeration</td><td>Guessing codes to harvest other people's destinations</td><td>Scrambled non-sequential codes (62<sup>7</sup> space), 404 negative caching, per-IP unknown-code rate limit</td></tr>
+<tr><td>API-key theft</td><td>Leaked key creates/manages links as the owner</td><td>Keys hashed at rest (SHA-256), prefix-only display, revocation ≤60 s propagation, per-key rate limits, last-used tracking</td></tr>
+<tr><td>Cross-owner access (IDOR)</td><td>Guessing another owner's link UUID</td><td>Ownership check on every manage/stats call; cross-owner returns 404, not 403 (no existence oracle)</td></tr>
+<tr><td>Open-redirect XSS</td><td><code>javascript:</code>/<code>data:</code> destination</td><td>http/https allowlist at API and DB CHECK constraint</td></tr>
+<tr><td>SSRF</td><td>Server fetching attacker URL</td><td>Designed out: server never fetches destinations</td></tr>
+<tr><td>DoS / resource exhaustion</td><td>Create floods, redirect floods, giant URLs, deep pagination</td><td>Redis rate limits, 2048-char URL cap, cursor pagination with max limit, bounded click queue, request timeouts</td></tr>
+<tr><td>SQL injection</td><td>Crafted alias/URL/title</td><td>Parameterized JPA/JDBC only; no string-built SQL; validation as second layer</td></tr>
+<tr><td>Privacy leak via analytics</td><td>Raw IPs / full referrers retained</td><td>Salted IP hashes, referrer host only, raw events never exposed via API, 90-day raw retention</td></tr>
+</table>
+<p>Secrets (DB/Redis passwords, scramble key) come from environment variables only —
+never in code, docs, or logs. CI runs dependency vulnerability and secret scanning;
+the container image runs as non-root with a minimal JRE base.</p>
+
+<h2>Reliability: SLOs and failure modes</h2>
+<table>
+<tr><th>Signal</th><th>Target / behavior</th></tr>
+<tr><td>Redirect success (valid code)</td><td>≥ 99.9% monthly; Redis failure degrades latency, not success</td></tr>
+<tr><td>Redirect latency</td><td>p95 &lt; 50 ms cache hit; p95 &lt; 200 ms DB fallback</td></tr>
+<tr><td>Create latency</td><td>p95 &lt; 300 ms including validation and cache write</td></tr>
+<tr><td>Analytics freshness</td><td>Totals within ~1 minute; daily aggregates final after nightly rollup</td></tr>
+</table>
+<table>
+<tr><th>Failure</th><th>Blast radius &amp; response</th></tr>
+<tr><td>Redis down</td><td>Redirects via PostgreSQL; creation paused (503) if rate limiting cannot be enforced; alert on cache error rate</td></tr>
+<tr><td>PostgreSQL down</td><td>Cached redirects keep working until TTL; creation/stats 503; readiness probe fails so load balancer drains the instance</td></tr>
+<tr><td>App instance crash</td><td>Stateless replicas take over; at most the unflushed click batch (~1 s) is lost</td></tr>
+<tr><td>Hot code viral spike</td><td>Single Redis key serves reads; counter INCR is atomic; single-flight prevents DB stampede on expiry</td></tr>
+<tr><td>Bad deploy</td><td>Rolling deploy with health gates; Flyway expand-and-contract keeps old code compatible with new schema for rollback</td></tr>
+</table>
+
+<h2>Observability</h2>
+<ul>
+<li><b>Metrics</b> (Micrometer → Prometheus): redirect count/latency by outcome (302/404/410), cache hit rate and evictions, DB pool saturation, click-queue depth and drops, rate-limit rejections.</li>
+<li><b>Logs:</b> structured JSON, one line per request with trace ID, code, outcome, latency — never API keys, never full destination query strings.</li>
+<li><b>Tracing:</b> OpenTelemetry spans across controller → cache → DB → async click pipeline; trace ID returned in ProblemDetail <code>instance</code> for support correlation.</li>
+<li><b>Health:</b> Actuator liveness (process) separate from readiness (DB + Redis), so a dependency outage drains traffic without restart loops.</li>
+</ul>
+
+<h2>Scaling path (when the prototype outgrows one box)</h2>
+<ol>
+<li>More app replicas (stateless) behind the load balancer — first and cheapest.</li>
+<li>Redis read replicas / cluster for redirect reads; PostgreSQL read replica for stats and list queries.</li>
+<li>Click pipeline to Redis Streams or Kafka with a dedicated aggregation worker when event volume or loss tolerance demands it.</li>
+<li>Partition/shard <code>links</code> by code hash only at a scale where a single indexed table is measurably the bottleneck — not before.</li>
+<li>CDN edge caching of redirects is deliberately <i>not</i> on this list until analytics/expiry semantics are renegotiated (edge cache = 301 problem again).</li>
+</ol>
+
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 4 · PostgreSQL 17 · Redis 7 · REST/OpenAPI 3.1 · Design v1, 2026-12-21</footer>
+</body></html>
