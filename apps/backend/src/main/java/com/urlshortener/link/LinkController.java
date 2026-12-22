@@ -1,6 +1,9 @@
 package com.urlshortener.link;
 
 import com.urlshortener.identity.ApiKeyAuthFilter;
+import com.urlshortener.shared.ApiException;
+import com.urlshortener.shared.AppProperties;
+import com.urlshortener.shared.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -22,9 +25,13 @@ import java.util.UUID;
 @RequestMapping("/api/v1/links")
 public class LinkController {
     private final LinkService linkService;
+    private final RateLimiter rateLimiter;
+    private final AppProperties properties;
 
-    public LinkController(LinkService linkService) {
+    public LinkController(LinkService linkService, RateLimiter rateLimiter, AppProperties properties) {
         this.linkService = linkService;
+        this.rateLimiter = rateLimiter;
+        this.properties = properties;
     }
 
     @PostMapping
@@ -33,6 +40,14 @@ public class LinkController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             HttpServletRequest req) {
         UUID owner = ApiKeyAuthFilter.requireKeyId(req);
+        try {
+            if (!rateLimiter.tryAcquire("create:" + owner, properties.rateLimit().createPerMinute())) {
+                throw ApiException.tooManyRequests("create rate limit exceeded");
+            }
+        } catch (RateLimiter.Unavailable e) {
+            // Fail closed for creation when the limiter is down (design: cache.html).
+            throw ApiException.unavailable("rate limiter unavailable; try again shortly");
+        }
         Link link = linkService.createIdempotent(owner, request, idempotencyKey);
         return ResponseEntity
                 .created(URI.create("/api/v1/links/" + link.getId()))
