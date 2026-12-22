@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: url-shortener
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/urlshortener}
+    username: ${DB_USERNAME:urlshortener}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 500ms
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+app:
+  base-url: ${APP_BASE_URL:http://localhost:8080}
+  redis-enabled: ${APP_REDIS_ENABLED:true}
+  bootstrap-api-key: ${APP_BOOTSTRAP_API_KEY:}
+  click-ip-salt: ${APP_CLICK_IP_SALT:change-me-in-production}
+  rate-limit:
+    create-per-minute: ${APP_RL_CREATE_PER_MINUTE:60}
+    miss404-per-minute: ${APP_RL_MISS404_PER_MINUTE:30}

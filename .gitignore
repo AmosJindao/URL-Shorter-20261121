@@ -1,0 +1,9 @@
+.gradle/
+build/
+apps/backend/build/
+.env
+docs/deploy/docker/.env
+*.log
+.idea/
+*.iml
+.DS_Store
