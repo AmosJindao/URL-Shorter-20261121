@@ -34,7 +34,7 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
         if (path.equals("/actuator/health") || path.startsWith("/actuator/health/")) return true;
         if (path.startsWith("/api/v1/")) return false;
         if (path.startsWith("/actuator/")) return false;
-        if (path.startsWith("/v3/api-docs") || path.startsWith("/swagger-ui")) return false;
+        if (path.startsWith("/v3/api-docs") || path.startsWith("/swagger-ui")) return true;
         return true; // redirect and everything else: public
     }
 
