@@ -1,4 +1,2 @@
-/**
- * shared module of the modular monolith. See docs/design/html/architecture.html.
- */
+/** Shared utilities and the API exception type. */
 package com.urlshortener.shared;

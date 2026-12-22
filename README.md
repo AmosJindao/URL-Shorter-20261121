@@ -23,7 +23,7 @@ URL-Shortener/
 ├── apps/
 │   └── backend/            # the only app: Spring Boot subproject (no frontend)
 │       ├── build.gradle
-│       └── src/main|test/java/com/urlshortener/{link,redirect,analytics,identity,shared}
+│       └── src/main|test/java/com/urlshortener/{controller,service,repository,entity,config,model,shared}
 ├── docs/
 │   ├── design/html/        # system design (start at index.html)
 │   ├── implementation/     # 34 ordered tasks, tests after every task, gates/tracking
