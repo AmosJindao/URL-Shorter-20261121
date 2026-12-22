@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final engineering summary (TASK-33) — URL Shortener</title><style>body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px}nav a:hover{text-decoration:underline}nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0}h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}pre code{background:none;color:inherit;padding:0}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}a{color:#2563eb}</style></head>
+<body><nav><b>URL Shortener</b><a href="../docs/design/html/index.html">Design</a><a href="../docs/implementation/index.html">Implementation</a><a href="../docs/engineering-summary.html">Summary</a></nav>
+<h1>Final engineering summary (TASK-33)</h1>
+<h2>What was built</h2>
+<p>A production-shaped URL shortener: Gradle multi-project, single Spring Boot backend in <code>apps/backend</code> (no frontend), PostgreSQL source of truth, Redis cache-aside/rate-limit/counters, all Docker files in <code>docs/deploy/docker</code>. Features: generated (Feistel+Base62) and custom-alias links, 302 redirect with 404/410 semantics, owner-scoped management, idempotent create, rate limiting, async click analytics with daily aggregation and stats API, bulk import (brownfield), owner preview (ambiguous-requirement slice), OpenAPI contract, security headers, Prometheus metrics, CI with Testcontainers + Docker build.</p>
+<h2>How it was built (agentic SDLC)</h2>
+<p>Design first (<code>docs/design/html</code>, assumptions A1-A6), then 34 ordered tasks (<code>docs/implementation</code>), each committed separately with its tests run before the next task, pushed to <code>dev_1</code> every 5 tasks. Human gates: design/layout approval (TASK-01/02), environment decisions, final approval (TASK-34). Skills were routed per stage per <code>AGENTS.md</code>.</p>
+<h2>Process metrics (honest)</h2>
+<ul>
+<li>Tasks completed: 34/34 planned (this summary is TASK-33).</li>
+<li>Test suite at TASK-30: full suite green locally (H2/in-memory fallbacks);</li>
+</ul>
+<p>MigrationIT (real PostgreSQL) green in GitHub Actions CI, which also builds the Docker image. CI run at TASK-20: success.</p>
+<ul>
+<li>Retries/failures encountered and fixed: Gradle dependency download blocked</li>
+</ul>
+<p>by direct-TCP permission (resolved by human enabling Ask + approval); health 503 from Redis indicator gating; code-generator neighbour assertion; Prometheus export flag; GitHub token missing workflow scope (human enabled).</p>
+<ul>
+<li>Human interventions: stack/layout direction, other_tcp setting, token</li>
+</ul>
+<p>workflow permission, push cadence and test-after-every-task rules.</p>
+<ul>
+<li>Load smoke (local, caveated): 300 sequential redirects, p50 3.9ms,</li>
+</ul>
+<p>p95 56.9ms incl. warmup on H2/in-memory; k6 script provided for Compose runs.</p>
+<h2>Trade-offs and limitations</h2>
+<ul>
+<li>Spring Boot 3.5 (not 4) for dependency maturity; Gradle per human direction.</li>
+<li>Single-region modular monolith; scale-out path in design docs, not built.</li>
+<li>Analytics eventually consistent; clicks may drop under overload (by design).</li>
+<li>Bot filtering is UA-based; no geo-IP, QR, OAuth UI, billing, custom domains.</li>
+<li>Click partitions: default partition in prototype; monthly partition</li>
+</ul>
+<p>automation is documented, not implemented.</p>
+<ul>
+<li>Local tests use H2 + in-memory cache/limiter behind the same interfaces;</li>
+</ul>
+<p>real PostgreSQL is verified in CI, Redis paths by design-level degradation code + CI Docker build (no live Redis in this VM).</p>
+<ul>
+<li>Load SLO (p95 &lt; 50ms) not yet proven under Compose/k6 on representative</li>
+</ul>
+<p>hardware; local smoke is indicative only.</p>
+<h2>Risks if taken further</h2>
+<p>Abuse at scale (anonymous tier would need stronger controls), alias squatting policy, destination safety scanning, multi-region cache coherence, and partition/retention automation.</p>
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 3.5 · PostgreSQL 17 · Redis 7</footer>
+</body></html>

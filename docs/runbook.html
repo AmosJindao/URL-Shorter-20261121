@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operations runbook (TASK-32) — URL Shortener</title><style>body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px}nav a:hover{text-decoration:underline}nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0}h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}pre code{background:none;color:inherit;padding:0}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}a{color:#2563eb}</style></head>
+<body><nav><b>URL Shortener</b><a href="../docs/design/html/index.html">Design</a><a href="../docs/implementation/index.html">Implementation</a><a href="../docs/engineering-summary.html">Summary</a></nav>
+<h1>Operations runbook (TASK-32)</h1>
+<h2>Deploy / rollback</h2>
+<ul>
+<li>Deploy: <code>cd docs/deploy/docker &amp;&amp; docker compose up --build -d</code></li>
+<li>Rollback: check out the previous known-good commit/tag, rebuild, <code>docker compose up -d</code>.</li>
+</ul>
+<p>Flyway migrations are forward-only; never edit an applied migration. A rollback that crosses a migration requires a compensating forward migration.</p>
+<ul>
+<li>Decision point: if health is not UP within 2 minutes or error rate spikes,</li>
+</ul>
+<p>roll back first, diagnose second.</p>
+<h2>Backup / restore (PostgreSQL)</h2>
+<pre><code>docker compose exec postgres pg_dump -U urlshortener urlshortener &gt; backup.sql
+docker compose exec -T postgres psql -U urlshortener urlshortener &lt; backup.sql</code></pre>
+<p>Restore drill: restore into a throwaway database and run the test suite&#x27;s MigrationIT shape checks (tables + sequence) before trusting a backup.</p>
+<h2>API keys</h2>
+<ul>
+<li>Bootstrap key comes from <code>APP_BOOTSTRAP_API_KEY</code> (created if absent).</li>
+<li>Revoke: set <code>revoked_at</code> for the key row; auth cache bounds lag to 60s.</li>
+<li>Rotate: create new key row (SHA-256 hash of the raw key), switch clients,</li>
+</ul>
+<p>then revoke the old key. Raw keys are never stored or logged.</p>
+<h2>Retention / maintenance</h2>
+<ul>
+<li>Daily aggregation runs 00:15 UTC (<code>AggregationService</code>).</li>
+<li>Raw <code>click_events</code> retention target 90 days: drop old monthly partitions</li>
+</ul>
+<p>(default partition in the prototype; add monthly partitions before scale).</p>
+<ul>
+<li>Redis is a cache: flushing it costs latency, not correctness. Rate-limit</li>
+</ul>
+<p>counters reset on flush (creation fails closed only while Redis is down).</p>
+<h2>Incidents</h2>
+<ul>
+<li>Redis down: redirects fall back to PostgreSQL; creation returns 503</li>
+</ul>
+<p>(fail-closed limiter). Check <code>redirect.cache</code> metrics.</p>
+<ul>
+<li>Analytics down: clicks drop, <code>click.record.dropped</code> rises; redirects unaffected.</li>
+<li>DB down: health DOWN; redirects serve from cache until TTL, then 500s.</li>
+</ul>
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 3.5 · PostgreSQL 17 · Redis 7</footer>
+</body></html>

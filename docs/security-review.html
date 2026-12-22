@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security review (TASK-23) — URL Shortener</title><style>body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px}nav a:hover{text-decoration:underline}nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0}h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}pre code{background:none;color:inherit;padding:0}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}a{color:#2563eb}</style></head>
+<body><nav><b>URL Shortener</b><a href="../docs/design/html/index.html">Design</a><a href="../docs/implementation/index.html">Implementation</a><a href="../docs/engineering-summary.html">Summary</a></nav>
+<h1>Security review (TASK-23)</h1>
+<p>Threat model source: <code>docs/design/html/security-reliability.html</code>.</p>
+<table><tr><th>Threat</th><th>Control</th><th>Evidence</th></tr>
+<tr><td>Open redirect to dangerous schemes</td><td>http/https allowlist, credentials in URL rejected</td><td><code>ValidatorsTest</code></td></tr>
+<tr><td>Code enumeration</td><td>Feistel-scrambled codes; 404-probe rate limit per IP</td><td><code>CodeGeneratorTest</code>, <code>RateLimiterTest</code></td></tr>
+<tr><td>Creation abuse / spam</td><td>API key required; per-key create rate limit, fail-closed</td><td><code>ApiKeyAuthTest</code>, <code>RateLimiterTest</code></td></tr>
+<tr><td>API key leakage from DB</td><td>SHA-256 hashes only; prefix for display; raw key never logged</td><td><code>ApiKeyService</code>, grep check below</td></tr>
+<tr><td>Cross-owner data access</td><td>owner-scoped queries; cross-owner = 404</td><td><code>ListGetLinkTest</code></td></tr>
+<tr><td>Click privacy</td><td>salted IP hash, referrer host only, UA truncated</td><td><code>AnalyticsServiceTest</code></td></tr>
+<tr><td>XSS / framing via API responses</td><td>CSP <code>default-src &#x27;none&#x27;</code>, X-Frame-Options DENY, nosniff</td><td><code>SecurityHeadersTest</code></td></tr>
+<tr><td>Actuator exposure</td><td>health public; metrics/prometheus require API key</td><td><code>ApiKeyAuthTest</code></td></tr>
+<tr><td>SQL injection</td><td>JPA parameterized queries only; native query is a fixed sequence call</td><td>code review</td></tr>
+<tr><td>Secrets in repo</td><td>env vars only; <code>.env</code> gitignored; placeholders in examples</td><td>grep check below</td></tr>
+</table>
+<p>Checks run at review time:</p>
+<pre><code>grep -rn &quot;test-bootstrap&quot; apps/backend/src/main/   # must be empty
+grep -rniE &quot;password\s*=\s*[^$]&quot; apps/backend/src/main/resources/ docs/deploy/docker/compose.yaml</code></pre>
+<p>Accepted risks (recorded, not hidden): no anonymous-tier abuse ML; bot filter is UA-based only; API keys are bearer secrets without rotation UI (revocation exists); SSRF via destination is out of scope because the server never fetches destinations.</p>
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 3.5 · PostgreSQL 17 · Redis 7</footer>
+</body></html>

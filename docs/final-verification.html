@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final verification (TASK-34, gate G5) — URL Shortener</title><style>body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px}nav a:hover{text-decoration:underline}nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0}h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}pre code{background:none;color:inherit;padding:0}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}a{color:#2563eb}</style></head>
+<body><nav><b>URL Shortener</b><a href="../docs/design/html/index.html">Design</a><a href="../docs/implementation/index.html">Implementation</a><a href="../docs/engineering-summary.html">Summary</a></nav>
+<h1>Final verification (TASK-34, gate G5)</h1>
+<ul>
+<li>Full test suite: <code>./gradlew :apps:backend:cleanTest :apps:backend:test</code></li>
+<li>Jar: <code>./gradlew :apps:backend:bootJar</code></li>
+<li>CI on dev_1: tests (incl. Testcontainers PostgreSQL), coverage report,</li>
+</ul>
+<p>jar, Docker image build.</p>
+<ul>
+<li>Demo: README &quot;Demo (5 minutes)&quot; via docs/deploy/docker compose.</li>
+<li>Merge to main: only on explicit human instruction.</li>
+</ul>
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 3.5 · PostgreSQL 17 · Redis 7</footer>
+</body></html>

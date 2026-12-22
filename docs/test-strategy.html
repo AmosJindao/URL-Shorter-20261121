@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test strategy &amp; acceptance mapping (TASK-27, gate G4) — URL Shortener</title><style>body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px}nav a:hover{text-decoration:underline}nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0}h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}pre code{background:none;color:inherit;padding:0}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}a{color:#2563eb}</style></head>
+<body><nav><b>URL Shortener</b><a href="../docs/design/html/index.html">Design</a><a href="../docs/implementation/index.html">Implementation</a><a href="../docs/engineering-summary.html">Summary</a></nav>
+<h1>Test strategy &amp; acceptance mapping (TASK-27, gate G4)</h1>
+<p>Layers: unit (pure logic), web-slice/full-context MockMvc (API behavior), Testcontainers integration in CI (real PostgreSQL migrations; Redis paths are covered by interface-level fakes locally and by CI Docker build), contract (OpenAPI vs implemented endpoints, TASK-31), load (k6, TASK-26).</p>
+<table><tr><th>Acceptance criterion</th><th>Test evidence</th></tr>
+<tr><td>Create generated/alias, conflict 409, invalid 400</td><td>CreateLinkTest, ValidatorsTest</td></tr>
+<tr><td>Redirect 302/404/410, cache behavior</td><td>RedirectTest, ResilienceTest</td></tr>
+<tr><td>List/get ownership + pagination</td><td>ListGetLinkTest</td></tr>
+<tr><td>Edit/disable/delete take effect</td><td>UpdateDeleteLinkTest</td></tr>
+<tr><td>Idempotent create replay/mismatch</td><td>IdempotencyTest</td></tr>
+<tr><td>Rate limits</td><td>RateLimiterTest</td></tr>
+<tr><td>Click recording, bot/IP privacy</td><td>AnalyticsServiceTest, StatsApiTest</td></tr>
+<tr><td>Aggregation idempotent</td><td>AggregationServiceTest</td></tr>
+<tr><td>Stats totals/series/tops</td><td>StatsApiTest</td></tr>
+<tr><td>Auth 401, revocation, actuator protection</td><td>ApiKeyAuthTest</td></tr>
+<tr><td>Error shape + trace id</td><td>ErrorHandlerTest</td></tr>
+<tr><td>Security headers</td><td>SecurityHeadersTest</td></tr>
+<tr><td>Metrics/prometheus</td><td>ObservabilityTest</td></tr>
+<tr><td>Migrations on real PostgreSQL</td><td>MigrationIT (CI)</td></tr>
+<tr><td>Code uniqueness/non-enumerability</td><td>CodeGeneratorTest (1M codes)</td></tr>
+</table>
+<p>Coverage: JaCoCo report in CI artifacts; line-coverage floor 50% enforced by <code>jacocoTestCoverageVerification</code> (raise as the suite grows).</p>
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 3.5 · PostgreSQL 17 · Redis 7</footer>
+</body></html>

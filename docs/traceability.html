@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traceability matrix (TASK-30) — URL Shortener</title><style>body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px}nav a:hover{text-decoration:underline}nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0}h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}pre code{background:none;color:inherit;padding:0}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}a{color:#2563eb}</style></head>
+<body><nav><b>URL Shortener</b><a href="../docs/design/html/index.html">Design</a><a href="../docs/implementation/index.html">Implementation</a><a href="../docs/engineering-summary.html">Summary</a></nav>
+<h1>Traceability matrix (TASK-30)</h1>
+<p>Requirement -&gt; design -&gt; task -&gt; test. Orphan requirements: 0.</p>
+<table><tr><th>Requirement</th><th>Design</th><th>Task</th><th>Test</th></tr>
+<tr><td>Create short link (generated/alias)</td><td>api.html, algorithms.html</td><td>10-12</td><td>CodeGeneratorTest, CreateLinkTest</td></tr>
+<tr><td>Redirect fast, 302/404/410</td><td>architecture.html, cache.html</td><td>13</td><td>RedirectTest, ResilienceTest</td></tr>
+<tr><td>Manage own links</td><td>api.html</td><td>14-15</td><td>ListGetLinkTest, UpdateDeleteLinkTest</td></tr>
+<tr><td>Safe retries</td><td>api.html (idempotency)</td><td>16</td><td>IdempotencyTest</td></tr>
+<tr><td>Abuse resistance</td><td>algorithms.html, security-reliability.html</td><td>11, 17, 23</td><td>ValidatorsTest, RateLimiterTest, SecurityHeadersTest</td></tr>
+<tr><td>Click analytics</td><td>data-model.html, algorithms.html</td><td>18-22</td><td>AnalyticsServiceTest, AggregationServiceTest, StatsApiTest</td></tr>
+<tr><td>Reliability / graceful degradation</td><td>security-reliability.html</td><td>13, 19, 24</td><td>ResilienceTest</td></tr>
+<tr><td>Observability</td><td>security-reliability.html</td><td>04, 25</td><td>ObservabilityTest, HealthEndpointTest</td></tr>
+<tr><td>Performance SLO</td><td>security-reliability.html</td><td>26</td><td>k6 script + local smoke numbers</td></tr>
+<tr><td>Brownfield change</td><td>orchestration.html</td><td>28</td><td>ImportLinkTest + full suite</td></tr>
+<tr><td>Ambiguous requirement</td><td>index.html A1-A6, A7</td><td>29</td><td>PreviewLinkTest</td></tr>
+<tr><td>Deployment</td><td>architecture.html</td><td>05-06, 32</td><td>CI (Testcontainers, Docker build)</td></tr>
+<tr><td>Documentation/summary</td><td>orchestration.html</td><td>31, 33</td><td>OpenAPI contract test, fact-check</td></tr>
+</table>
+<p>Decision lineage: A1 API-key auth -&gt; TASK-09; A2 302 -&gt; TASK-13; A3 distinct links/idempotency -&gt; TASK-16; A4 expiry/410 -&gt; TASK-13/15; A5 scale/cache -&gt; TASK-12/13/20; A6 async analytics -&gt; TASK-19; A7 preview interpretation -&gt; TASK-29. Stack/layout decisions: TASK-01/02 (Gradle, apps/backend only, docs/deploy/docker, Boot 3.5).</p>
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 3.5 · PostgreSQL 17 · Redis 7</footer>
+</body></html>

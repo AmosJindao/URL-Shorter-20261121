@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Load test (TASK-26) — URL Shortener</title><style>body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px}nav a:hover{text-decoration:underline}nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0}h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}pre code{background:none;color:inherit;padding:0}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}a{color:#2563eb}</style></head>
+<body><nav><b>URL Shortener</b><a href="../docs/design/html/index.html">Design</a><a href="../docs/implementation/index.html">Implementation</a><a href="../docs/engineering-summary.html">Summary</a></nav>
+<h1>Load test (TASK-26)</h1>
+<p>Script: <code>apps/backend/load/k6-redirect.js</code> (redirect p95 threshold 50ms per design SLO, create arrival rate, failure-rate threshold).</p>
+<p>Local smoke run (this VM, H2 + in-memory cache, single instance — indicative only, not a production benchmark): see engineering summary for numbers. Production-shaped numbers require Docker Compose (PostgreSQL + Redis) on representative hardware; run:</p>
+<pre><code>cd docs/deploy/docker &amp;&amp; docker compose up --build -d
+BASE_URL=http://localhost:8080 API_KEY=&lt;key&gt; CODE=&lt;code&gt; k6 run apps/backend/load/k6-redirect.js</code></pre>
+<p>Local smoke result (2026-12-21, this VM, H2 + in-memory cache, sequential 300 redirect requests incl. warmup): p50 3.9ms, p95 56.9ms, max 72.0ms. Indicative only; the 50ms p95 SLO must be re-measured under Compose/k6.</p>
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 3.5 · PostgreSQL 17 · Redis 7</footer>
+</body></html>

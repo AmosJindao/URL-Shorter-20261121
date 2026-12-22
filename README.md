@@ -91,6 +91,6 @@ curl -s localhost:8080/api/v1/links/<id-from-create>/stats -H "X-Api-Key: $KEY"
 open http://localhost:8080/swagger-ui.html
 ```
 
-More docs: `docs/security-review.md`, `docs/observability.md`,
-`docs/load-test.md`, `docs/test-strategy.md`, `docs/traceability.md`,
-`docs/runbook.md`, `docs/engineering-summary.md`.
+More docs: `docs/security-review.html`, `docs/observability.html`,
+`docs/load-test.html`, `docs/test-strategy.html`, `docs/traceability.html`,
+`docs/runbook.html`, `docs/engineering-summary.html`.

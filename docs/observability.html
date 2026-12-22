@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Observability (TASK-25) — URL Shortener</title><style>body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px}nav a:hover{text-decoration:underline}nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0}h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.45}pre code{background:none;color:inherit;padding:0}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}a{color:#2563eb}</style></head>
+<body><nav><b>URL Shortener</b><a href="../docs/design/html/index.html">Design</a><a href="../docs/implementation/index.html">Implementation</a><a href="../docs/engineering-summary.html">Summary</a></nav>
+<h1>Observability (TASK-25)</h1>
+<ul>
+<li><b>Metrics</b> (Micrometer → <code>/actuator/prometheus</code>, API-key protected):</li>
+</ul>
+<p><code>redirect.success</code>, <code>redirect.cache{result=hit|miss|negative-hit}</code>, <code>click.recorded{bot}</code>, <code>click.record.dropped</code>, plus JVM/HTTP defaults.</p>
+<ul>
+<li><b>Health</b>: <code>/actuator/health</code> public, probes enabled; Redis health gated by</li>
+</ul>
+<p><code>APP_REDIS_ENABLED</code>.</p>
+<ul>
+<li><b>Logs</b>: structured console logs with <code>traceId</code> in MDC; every response carries</li>
+</ul>
+<p><code>X-Trace-Id</code> (echoed if the client sends one).</p>
+<ul>
+<li><b>SLO mapping</b> (design: security-reliability.html): redirect p95 from HTTP</li>
+</ul>
+<p>server metrics; cache-hit ratio from <code>redirect.cache</code>; analytics loss from <code>click.record.dropped</code> vs <code>click.recorded</code>.</p>
+<footer>URL Shortener interview prototype · Java 21 · Spring Boot 3.5 · PostgreSQL 17 · Redis 7</footer>
+</body></html>
