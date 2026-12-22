@@ -1,4 +1,8 @@
-package com.urlshortener.service;
+package com.urlshortener.service.impl;
+
+import com.urlshortener.service.*;
+
+
 
 import com.urlshortener.shared.ApiException;
 import org.junit.jupiter.api.Test;
@@ -9,8 +13,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ValidatorsTest {
-    private final UrlValidator urls = new UrlValidator();
-    private final AliasValidator aliases = new AliasValidator();
+    private final UrlValidator urls = new UrlValidatorImpl();
+    private final AliasValidator aliases = new AliasValidatorImpl();
 
     @ParameterizedTest
     @ValueSource(strings = {

@@ -1,4 +1,6 @@
-package com.urlshortener.service;
+package com.urlshortener.service.impl;
+
+import com.urlshortener.service.LinkCache;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -19,13 +21,13 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 @Component
 @ConditionalOnProperty(name = "app.redis-enabled", havingValue = "true", matchIfMissing = true)
-public class RedisLinkCache implements LinkCache {
-    private static final Logger log = LoggerFactory.getLogger(RedisLinkCache.class);
+public class RedisLinkCacheImpl implements LinkCache {
+    private static final Logger log = LoggerFactory.getLogger(RedisLinkCacheImpl.class);
 
     private final StringRedisTemplate redis;
     private final ObjectMapper mapper;
 
-    public RedisLinkCache(StringRedisTemplate redis, ObjectMapper mapper) {
+    public RedisLinkCacheImpl(StringRedisTemplate redis, ObjectMapper mapper) {
         this.redis = redis;
         this.mapper = mapper;
     }

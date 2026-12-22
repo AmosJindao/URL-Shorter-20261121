@@ -1,4 +1,6 @@
-package com.urlshortener.service;
+package com.urlshortener.service.impl;
+
+import com.urlshortener.service.ClickCounter;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -11,7 +13,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 @Component
 @ConditionalOnProperty(name = "app.redis-enabled", havingValue = "false")
-public class InMemoryClickCounter implements ClickCounter {
+public class InMemoryClickCounterImpl implements ClickCounter {
     private final Map<String, AtomicLong> counts = new ConcurrentHashMap<>();
 
     private String key(String code, LocalDate date) {

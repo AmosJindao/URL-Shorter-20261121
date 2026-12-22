@@ -21,7 +21,7 @@ Do not substitute another language, framework, build tool, or datastore without 
 ## Layout (fixed)
 
 - `apps/backend/` — the **only** application: Spring Boot subproject. There is **no frontend**; `apps/` contains exactly this one folder.
-  - Packages: `com.urlshortener.{controller,service,repository,entity,config,model,shared}` (layered packages; controllers return model classes only, never entities).
+  - Packages: `com.urlshortener.{controller,service,repository,entity,config,model,shared}` (layered, interface-oriented packages: service interfaces in `service`, implementations in `service.impl`; controllers return model classes only, never entities).
 - `docs/design/html/` — system design HTML (source of truth for behavior).
 - `docs/implementation/` — 34 ordered tasks (TASK-01…34), per-task tests, scenarios, gates/tracking. Execute tasks in order.
 - `docs/deploy/docker/` — **all** Docker files (Dockerfile, compose.yaml, .env.example) live here and nowhere else.

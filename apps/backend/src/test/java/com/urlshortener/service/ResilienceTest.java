@@ -1,5 +1,7 @@
 package com.urlshortener.service;
 
+import com.urlshortener.service.impl.RedirectServiceImpl;
+
 import com.urlshortener.entity.Link;
 import com.urlshortener.repository.LinkRepository;
 import com.urlshortener.shared.ApiException;
@@ -48,7 +50,7 @@ class ResilienceTest {
         ObjectProvider<ClickRecorder> recorder = mock(ObjectProvider.class);
         when(recorder.getIfAvailable()).thenReturn(null);
         RateLimiter limiter = (bucket, limit) -> true;
-        var service = new RedirectService(links, failingCache, linkService, recorder,
+        var service = new RedirectServiceImpl(links, failingCache, linkService, recorder,
                 new SimpleMeterRegistry(), limiter,
                 new AppProperties("http://x", false, null, "salt", null));
         assertThat(service.resolve("abc1234", null, "UA", "1.2.3.4"))
@@ -68,7 +70,7 @@ class ResilienceTest {
             throw new RuntimeException("analytics down");
         };
         when(recorder.getIfAvailable()).thenReturn(throwing);
-        var service = new RedirectService(links, cache, mock(LinkService.class), recorder,
+        var service = new RedirectServiceImpl(links, cache, mock(LinkService.class), recorder,
                 new SimpleMeterRegistry(), (b, l) -> true,
                 new AppProperties("http://x", false, null, "salt", null));
         assertThat(service.resolve("abc1234", null, "UA", "1.2.3.4"))
@@ -84,7 +86,7 @@ class ResilienceTest {
         when(cache.isMiss("nope123")).thenReturn(false);
         @SuppressWarnings("unchecked")
         ObjectProvider<ClickRecorder> recorder = mock(ObjectProvider.class);
-        var service = new RedirectService(links, cache, mock(LinkService.class), recorder,
+        var service = new RedirectServiceImpl(links, cache, mock(LinkService.class), recorder,
                 new SimpleMeterRegistry(), (b, l) -> false,
                 new AppProperties("http://x", false, null, "salt", null));
         assertThatThrownBy(() -> service.resolve("nope123", null, "UA", "1.2.3.4"))

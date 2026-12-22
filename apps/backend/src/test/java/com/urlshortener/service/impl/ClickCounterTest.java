@@ -1,4 +1,4 @@
-package com.urlshortener.service;
+package com.urlshortener.service.impl;
 
 import org.junit.jupiter.api.Test;
 
@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ClickCounterTest {
     @Test
     void incrementsToday() {
-        var counter = new InMemoryClickCounter();
+        var counter = new InMemoryClickCounterImpl();
         counter.increment("abc");
         counter.increment("abc");
         counter.increment("xyz");

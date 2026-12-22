@@ -1,4 +1,6 @@
-package com.urlshortener.service;
+package com.urlshortener.service.impl;
+
+import com.urlshortener.service.RateLimiter;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -10,7 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 @Component
 @ConditionalOnProperty(name = "app.redis-enabled", havingValue = "false")
-public class InMemoryRateLimiter implements RateLimiter {
+public class InMemoryRateLimiterImpl implements RateLimiter {
     private record Window(long minute, AtomicInteger count) {
     }
 

@@ -1,4 +1,7 @@
-package com.urlshortener.service;
+package com.urlshortener.service.impl;
+
+import com.urlshortener.service.*;
+
 
 import org.junit.jupiter.api.Test;
 
@@ -7,7 +10,7 @@ import java.util.HashSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class CodeGeneratorTest {
-    private final CodeGenerator generator = new CodeGenerator();
+    private final CodeGenerator generator = new CodeGeneratorImpl();
 
     @Test
     void fixedLengthAndCharset() {

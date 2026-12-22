@@ -1,4 +1,7 @@
-package com.urlshortener.service;
+package com.urlshortener.service.impl;
+
+import com.urlshortener.service.ClickCounter;
+import com.urlshortener.service.ClickRecorder;
 
 import com.urlshortener.repository.ClickEventRepository;
 import com.urlshortener.entity.ClickEvent;
@@ -23,15 +26,15 @@ import java.util.UUID;
  * Design: docs/design/html/algorithms.html (click counting), A6.
  */
 @Service
-public class AnalyticsService implements ClickRecorder {
-    private static final Logger log = LoggerFactory.getLogger(AnalyticsService.class);
+public class AnalyticsServiceImpl implements ClickRecorder {
+    private static final Logger log = LoggerFactory.getLogger(AnalyticsServiceImpl.class);
 
     private final ClickEventRepository clicks;
     private final AppProperties properties;
     private final MeterRegistry meters;
     private final ClickCounter counter;
 
-    public AnalyticsService(ClickEventRepository clicks, AppProperties properties,
+    public AnalyticsServiceImpl(ClickEventRepository clicks, AppProperties properties,
                             MeterRegistry meters, ClickCounter counter) {
         this.clicks = clicks;
         this.properties = properties;

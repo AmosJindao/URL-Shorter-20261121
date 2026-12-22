@@ -1,4 +1,6 @@
-package com.urlshortener.service;
+package com.urlshortener.service.impl;
+
+import com.urlshortener.service.LinkCache;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -12,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Fallback when Redis is disabled (local tests). Same TTL semantics as Redis impl. */
 @Component
 @ConditionalOnProperty(name = "app.redis-enabled", havingValue = "false")
-public class InMemoryLinkCache implements LinkCache {
+public class InMemoryLinkCacheImpl implements LinkCache {
     private record Entry(CachedLink value, Instant expiresAt) {
     }
 

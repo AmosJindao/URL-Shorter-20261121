@@ -1,4 +1,6 @@
-package com.urlshortener.service;
+package com.urlshortener.service.impl;
+
+import com.urlshortener.service.RateLimiter;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -13,10 +15,10 @@ import java.time.Instant;
  */
 @Component
 @ConditionalOnProperty(name = "app.redis-enabled", havingValue = "true", matchIfMissing = true)
-public class RedisRateLimiter implements RateLimiter {
+public class RedisRateLimiterImpl implements RateLimiter {
     private final StringRedisTemplate redis;
 
-    public RedisRateLimiter(StringRedisTemplate redis) {
+    public RedisRateLimiterImpl(StringRedisTemplate redis) {
         this.redis = redis;
     }
 

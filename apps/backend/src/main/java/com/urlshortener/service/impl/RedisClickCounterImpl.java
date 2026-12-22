@@ -1,4 +1,6 @@
-package com.urlshortener.service;
+package com.urlshortener.service.impl;
+
+import com.urlshortener.service.ClickCounter;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,12 +15,12 @@ import java.time.ZoneOffset;
 /** clicks:{code}:{yyyy-MM-dd}, 48h TTL. Design: docs/design/html/cache.html */
 @Component
 @ConditionalOnProperty(name = "app.redis-enabled", havingValue = "true", matchIfMissing = true)
-public class RedisClickCounter implements ClickCounter {
-    private static final Logger log = LoggerFactory.getLogger(RedisClickCounter.class);
+public class RedisClickCounterImpl implements ClickCounter {
+    private static final Logger log = LoggerFactory.getLogger(RedisClickCounterImpl.class);
 
     private final StringRedisTemplate redis;
 
-    public RedisClickCounter(StringRedisTemplate redis) {
+    public RedisClickCounterImpl(StringRedisTemplate redis) {
         this.redis = redis;
     }
 
