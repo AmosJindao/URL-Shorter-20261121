@@ -68,6 +68,43 @@ public class LinkService {
         throw ApiException.unavailable("could not allocate a short code");
     }
 
+    @Transactional(readOnly = true)
+    public Link getOwned(UUID ownerKeyId, UUID id) {
+        return links.findByIdAndOwnerKeyId(id, ownerKeyId)
+                .filter(l -> l.getDeletedAt() == null)
+                .orElseThrow(() -> ApiException.notFound("link not found: " + id));
+    }
+
+    @Transactional(readOnly = true)
+    public LinkDtos.LinkPage list(UUID ownerKeyId, String cursor, Integer limit) {
+        int pageSize = limit == null ? 20 : Math.max(1, Math.min(100, limit));
+        Instant cursorCreated = null;
+        UUID cursorId = null;
+        if (cursor != null && !cursor.isBlank()) {
+            try {
+                String decoded = new String(java.util.Base64.getUrlDecoder().decode(cursor),
+                        java.nio.charset.StandardCharsets.UTF_8);
+                String[] parts = decoded.split("\\|", 2);
+                cursorCreated = Instant.parse(parts[0]);
+                cursorId = UUID.fromString(parts[1]);
+            } catch (Exception e) {
+                throw ApiException.badRequest("invalid cursor");
+            }
+        }
+        var rows = links.findPage(ownerKeyId, cursorCreated, cursorId,
+                org.springframework.data.domain.PageRequest.of(0, pageSize + 1));
+        boolean hasMore = rows.size() > pageSize;
+        var page = hasMore ? rows.subList(0, pageSize) : rows;
+        String nextCursor = null;
+        if (hasMore && !page.isEmpty()) {
+            Link last = page.get(page.size() - 1);
+            String raw = last.getCreatedAt().toString() + "|" + last.getId();
+            nextCursor = java.util.Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        return new LinkDtos.LinkPage(page.stream().map(this::toResponse).toList(), nextCursor);
+    }
+
     public LinkCache.CachedLink toCached(Link link) {
         return new LinkCache.CachedLink(link.getId(), link.getDestinationUrl(),
                 link.statusAt(Instant.now()).name(), link.getExpiresAt());

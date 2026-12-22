@@ -4,9 +4,14 @@ import com.urlshortener.identity.ApiKeyAuthFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
@@ -29,5 +34,20 @@ public class LinkController {
         return ResponseEntity
                 .created(URI.create("/api/v1/links/" + link.getId()))
                 .body(linkService.toResponse(link));
+    }
+
+    @GetMapping
+    public LinkDtos.LinkPage list(
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) Integer limit,
+            HttpServletRequest req) {
+        UUID owner = ApiKeyAuthFilter.requireKeyId(req);
+        return linkService.list(owner, cursor, limit);
+    }
+
+    @GetMapping("/{id}")
+    public LinkDtos.LinkResponse get(@PathVariable UUID id, HttpServletRequest req) {
+        UUID owner = ApiKeyAuthFilter.requireKeyId(req);
+        return linkService.toResponse(linkService.getOwned(owner, id));
     }
 }
