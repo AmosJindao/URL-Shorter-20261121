@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview & Order — URL Shortener Implementation</title><style>body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:1100px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px}nav a:hover{text-decoration:underline}nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0}h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13.5px}th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12.5px}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px}pre code{background:none;color:inherit;padding:0}
+.note{background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin:14px 0}.key{background:#eff6ff;border:1px solid #2563eb;border-radius:8px;padding:10px 14px;margin:14px 0}
+.tag{display:inline-block;background:#2563eb;color:#fff;border-radius:10px;padding:1px 9px;font-size:12px;margin-right:5px}.tag.h{background:#b45309}.tag.g{background:#15803d}
+.diagram{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}.box{border:2px solid #2563eb;border-radius:8px;padding:10px 12px;background:#eff6ff;text-align:center;font-size:14px;min-width:110px}.box small{display:block;color:#555}.arrow{font-size:20px;color:#2563eb}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}a{color:#2563eb}</style></head>
+<body><nav><b>URL Shortener — Implementation</b>
+<a href="index.html">Overview &amp; Order</a><a href="tasks.html">All Tasks</a><a href="task-details.html">Task Details &amp; Tests</a><a href="scenarios.html">Scenarios</a><a href="tracking.html">Gates &amp; Tracking</a>
+<a href="../design/html/index.html">Design ↗</a></nav>
+<h1>Implementation Plan — Tasks &amp; Build Order</h1>
+<p><span class="tag">34 tasks</span><span class="tag">7 phases</span><span class="tag g">Tests after every task</span><span class="tag h">2 human gates</span></p>
+<p>This plan turns the <a href="../design/html/index.html">system design</a> into an executable build order.
+Work is sliced vertically: a walking skeleton first, then the create→redirect slice, then analytics,
+then hardening, then the brownfield/ambiguous scenario exercises, then release. Each task links to the
+design page that specifies it.</p>
+<div class="key"><b>Rule — tests after every task:</b> no task is done until its own tests are written and
+passing <b>and</b> the full existing suite has been re-run green (unit locally; Testcontainers integration
+in CI per TASK-02). Test evidence (command + result) is recorded with the commit. A red suite blocks the
+next task — fix or roll back first (bounded retries, safe-stop: see
+<a href="../design/html/orchestration.html">Agentic Orchestration</a>).</div>
+<h2>Build order at a glance</h2>
+<div class="diagram">
+<div class="box">Phase 0<small>Gates<br>TASK-01–02</small></div><div class="arrow">→</div>
+<div class="box">Phase 1<small>Walking skeleton<br>TASK-03–06</small></div><div class="arrow">→</div>
+<div class="box">Phase 2<small>Foundations<br>TASK-07–09</small></div><div class="arrow">→</div>
+<div class="box">Phase 3<small>Core links<br>TASK-10–17</small></div><div class="arrow">→</div>
+<div class="box">Phase 4<small>Analytics<br>TASK-18–22</small></div><div class="arrow">→</div>
+<div class="box">Phase 5<small>Hardening<br>TASK-23–27</small></div><div class="arrow">→</div>
+<div class="box">Phase 6<small>Scenarios<br>TASK-28–30</small></div><div class="arrow">→</div>
+<div class="box">Phase 7<small>Release<br>TASK-31–34</small></div></div>
+<table><tr><th>Phase</th><th>Tasks</th><th>Count</th><th>Contents</th></tr><tr><td><b>0 · Gate</b></td><td>TASK-01 – TASK-02</td><td>2</td><td>Approve design & assumptions A1–A6 (gate G2); Decide runtime/test environment (Docker unavailable in this VM)</td></tr>
+<tr><td><b>1 · Walking skeleton</b></td><td>TASK-03 – TASK-06</td><td>4</td><td>Scaffold Spring Boot project (Java 21, Maven wrapper, modular-monolith packages; Configuration, profiles, env-var secrets, Actuator health/readiness; Dockerfile (multi-stage) + Docker Compose (app + PostgreSQL 17 + Redis 7); GitHub Actions CI</td></tr>
+<tr><td><b>2 · Foundations</b></td><td>TASK-07 – TASK-09</td><td>3</td><td>Flyway baseline migrations; Error model (RFC 9457 ProblemDetail), bean validation, trace-id filter, structured logging; API-key auth</td></tr>
+<tr><td><b>3 · Core links</b></td><td>TASK-10 – TASK-17</td><td>8</td><td>Short-code generator; Destination URL validation/normalization + custom-alias rules + reserved paths; Create link API; Redirect; List/get own links; Update/delete links; Idempotency; Rate limiting</td></tr>
+<tr><td><b>4 · Analytics</b></td><td>TASK-18 – TASK-22</td><td>5</td><td>Click schema; Async click recording; Redis click counters clicks; Daily aggregation job; Stats API</td></tr>
+<tr><td><b>5 · Hardening</b></td><td>TASK-23 – TASK-27</td><td>5</td><td>Security review pass; Resilience pass; Observability; Load test; Test-suite consolidation</td></tr>
+<tr><td><b>6 · Scenarios</b></td><td>TASK-28 – TASK-30</td><td>3</td><td>Brownfield exercise; Ambiguous-requirement exercise; Greenfield retrospective + traceability matrix</td></tr>
+<tr><td><b>7 · Release</b></td><td>TASK-31 – TASK-34</td><td>4</td><td>OpenAPI contract published + README runbook; Operations runbook; Final engineering summary; Gate G5</td></tr>
+</table>
+<h2>Milestones (demoable points)</h2>
+<table><tr><th>Milestone</th><th>After</th><th>What can be demonstrated</th></tr>
+<tr><td>M1 Skeleton runs</td><td>TASK-06</td><td>App builds, health endpoint up via Compose, CI green on every push</td></tr>
+<tr><td>M2 Core shortener</td><td>TASK-15</td><td>Create (generated/alias) → redirect 302 → edit/disable/delete, all owner-isolated</td></tr>
+<tr><td>M3 Analytics</td><td>TASK-22</td><td>Clicks recorded asynchronously; stats API returns totals, daily series, top referrers</td></tr>
+<tr><td>M4 Hardened</td><td>TASK-27</td><td>Security/resilience/load evidence; acceptance criteria mapped to tests (gate G4)</td></tr>
+<tr><td>M5 Submission</td><td>TASK-34</td><td>Scenario exercises, traceability, runbook, engineering summary, clean-clone demo (gate G5)</td></tr></table>
+<h2>Parallel paths (where dependencies allow)</h2>
+<ul>
+<li>TASK-10 (code generator) ∥ TASK-11 (URL/alias validation) — both pure logic, no shared state.</li>
+<li>TASK-18 (click schema) can start once TASK-07 lands, in parallel with Phase 3.</li>
+<li>TASK-25 (observability) can proceed in parallel with TASK-23/24.</li>
+<li>Everything else is sequential by dependency; parallel work still merges one task at a time, each with its tests green.</li></ul>
+<h2>Pages</h2>
+<table><tr><th>Document</th><th>Covers</th></tr>
+<tr><td><a href="tasks.html">All Tasks (ordered list)</a></td><td>Every task in build order with dependencies and design links</td></tr>
+<tr><td><a href="task-details.html">Task Details &amp; Tests</a></td><td>Per-task output, tests to run after the task, and done criteria</td></tr>
+<tr><td><a href="scenarios.html">Scenarios</a></td><td>How greenfield / brownfield / ambiguous are each demonstrated</td></tr>
+<tr><td><a href="tracking.html">Gates &amp; Tracking</a></td><td>Status board, gates G1–G5, process metrics, definition of done</td></tr></table>
+<h2>Design documents (source of truth for every task)</h2>
+<table><tr><th>Design page</th><th>Tasks it specifies</th></tr>
+<tr><td><a href="../design/html/index.html">Overview &amp; assumptions</a></td><td>TASK-01, TASK-29</td></tr>
+<tr><td><a href="../design/html/architecture.html">Architecture</a></td><td>TASK-02, TASK-03, TASK-05</td></tr>
+<tr><td><a href="../design/html/api.html">APIs</a></td><td>TASK-08, TASK-09, TASK-12, TASK-14, TASK-16, TASK-22, TASK-31</td></tr>
+<tr><td><a href="../design/html/algorithms.html">Algorithms</a></td><td>TASK-10, TASK-11, TASK-17, TASK-19</td></tr>
+<tr><td><a href="../design/html/data-model.html">Data Model</a></td><td>TASK-07, TASK-18, TASK-21</td></tr>
+<tr><td><a href="../design/html/cache.html">Cache</a></td><td>TASK-13, TASK-15, TASK-20</td></tr>
+<tr><td><a href="../design/html/security-reliability.html">Security &amp; Reliability</a></td><td>TASK-04, TASK-23–26, TASK-32</td></tr>
+<tr><td><a href="../design/html/orchestration.html">Agentic Orchestration</a></td><td>TASK-06, TASK-27, TASK-28, TASK-30, TASK-33, TASK-34</td></tr></table>
+<div class="note"><b>Estimates</b> are rough agent-hours for sequencing, not commitments. If time compresses,
+the cut line is: never cut TASK-01–15, 19, 22, 27, 31, 33 (core + analytics + evidence + summary);
+TASK-20, 26, 28–29 shrink first, and any cut is recorded as a limitation, not silently dropped.</div>
+<footer>URL Shortener interview prototype · Implementation plan v1, 2026-12-21 · Design: <a href="../design/html/index.html">docs/design/html/index.html</a></footer>
+</body></html>

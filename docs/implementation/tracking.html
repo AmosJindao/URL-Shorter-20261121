@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gates & Tracking — URL Shortener Implementation</title><style>body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:1100px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px}nav a:hover{text-decoration:underline}nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0}h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13.5px}th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12.5px}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px}pre code{background:none;color:inherit;padding:0}
+.note{background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin:14px 0}.key{background:#eff6ff;border:1px solid #2563eb;border-radius:8px;padding:10px 14px;margin:14px 0}
+.tag{display:inline-block;background:#2563eb;color:#fff;border-radius:10px;padding:1px 9px;font-size:12px;margin-right:5px}.tag.h{background:#b45309}.tag.g{background:#15803d}
+.diagram{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}.box{border:2px solid #2563eb;border-radius:8px;padding:10px 12px;background:#eff6ff;text-align:center;font-size:14px;min-width:110px}.box small{display:block;color:#555}.arrow{font-size:20px;color:#2563eb}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}a{color:#2563eb}</style></head>
+<body><nav><b>URL Shortener — Implementation</b>
+<a href="index.html">Overview &amp; Order</a><a href="tasks.html">All Tasks</a><a href="task-details.html">Task Details &amp; Tests</a><a href="scenarios.html">Scenarios</a><a href="tracking.html">Gates &amp; Tracking</a>
+<a href="../design/html/index.html">Design ↗</a></nav>
+<h1>Gates &amp; Tracking</h1>
+<p>Orchestration model: <a href="../design/html/orchestration.html">Agentic Orchestration</a> (dependency graph, gates,
+autonomy boundaries, retries/rollback/safe-stop, metrics).</p>
+<h2>Definition of done (every task)</h2>
+<ol>
+<li>Output exists and matches its linked design page.</li>
+<li><b>Its tests are written and passing, and the full existing suite re-ran green</b> (unit locally; integration in CI).</li>
+<li>Committed on <code>dev_1</code> with test evidence (command + result) in the commit message or PR description.</li>
+<li>Status board below updated; any deviation from design recorded as a decision, not silently diverged.</li></ol>
+<h2>Gates</h2>
+<table><tr><th>Gate</th><th>Where</th><th>Exit criteria</th><th>Approver</th></tr>
+<tr><td>G1 Requirements</td><td>Done (design phase)</td><td>Scope + assumptions A1–A6 recorded in <a href="../design/html/index.html">design overview</a></td><td>Human</td></tr>
+<tr><td>G2 Architecture</td><td>TASK-01</td><td>Design pages approved or changes written back</td><td>Human</td></tr>
+<tr><td>G3 Design sync</td><td>TASK-07–09</td><td>API fields ↔ columns ↔ cache keys cross-checked; no orphans</td><td>Agent, human spot-check</td></tr>
+<tr><td>G4 Feature done</td><td>TASK-27</td><td>Acceptance criteria mapped to passing tests; coverage enforced</td><td>Agent evidence, human review</td></tr>
+<tr><td>G5 Release</td><td>TASK-34</td><td>CI green, clean-clone demo, summary fact-checked</td><td>Human</td></tr></table>
+<h2>Status board</h2>
+<p>Update status, commit, and test evidence as each task completes. Statuses: ☐ Not started · ◐ In progress · ☑ Done (tested) · ⚠ Blocked.</p>
+<table><tr><th>#</th><th>ID</th><th>Task</th><th>Status</th><th>Commit</th><th>Test evidence</th></tr>
+<tr><td>1</td><td><code>TASK-01</code></td><td>Approve design & assumptions A1–A6 (gate G2)</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>2</td><td><code>TASK-02</code></td><td>Decide runtime/test environment (Docker unavailable in this VM)</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>3</td><td><code>TASK-03</code></td><td>Scaffold Spring Boot project (Java 21, Maven wrapper, modular-monolith packages: link, redirect, analytics, identity, shared)</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>4</td><td><code>TASK-04</code></td><td>Configuration, profiles, env-var secrets, Actuator health/readiness</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>5</td><td><code>TASK-05</code></td><td>Dockerfile (multi-stage) + Docker Compose (app + PostgreSQL 17 + Redis 7)</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>6</td><td><code>TASK-06</code></td><td>GitHub Actions CI: build, unit tests, Testcontainers integration tests, artifact</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>7</td><td><code>TASK-07</code></td><td>Flyway baseline migrations: api_keys, links, link_code_seq, indexes, constraints</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>8</td><td><code>TASK-08</code></td><td>Error model (RFC 9457 ProblemDetail), bean validation, trace-id filter, structured logging</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>9</td><td><code>TASK-09</code></td><td>API-key auth: SHA-256 hashed keys, prefix, auth filter, Redis apikey cache (60s), dev-key bootstrap</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>10</td><td><code>TASK-10</code></td><td>Short-code generator: sequence → Feistel scramble → Base62, fixed 7 chars</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>11</td><td><code>TASK-11</code></td><td>Destination URL validation/normalization + custom-alias rules + reserved paths</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>12</td><td><code>TASK-12</code></td><td>Create link API: POST /api/v1/links (generated code or alias, optional expiry/title), write-through cache</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>13</td><td><code>TASK-13</code></td><td>Redirect: GET /{code} cache-aside, 302 / 404 / 410, negative cache, stampede lock, DB fallback</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>14</td><td><code>TASK-14</code></td><td>List/get own links: cursor (keyset) pagination, ownership isolation</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>15</td><td><code>TASK-15</code></td><td>Update/delete links: PATCH + soft DELETE, cache invalidation</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>16</td><td><code>TASK-16</code></td><td>Idempotency: Idempotency-Key on create, 24h replay, body-mismatch 409</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>17</td><td><code>TASK-17</code></td><td>Rate limiting: create per API key, unknown-code 404 probing per IP (Redis atomic counters)</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>18</td><td><code>TASK-18</code></td><td>Click schema: click_events (monthly partitioned) + link_daily_stats migrations</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>19</td><td><code>TASK-19</code></td><td>Async click recording: bounded executor, bot UA filter, referrer host only, salted IP hash</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>20</td><td><code>TASK-20</code></td><td>Redis click counters clicks:{code}:{date} (48h TTL) for near-real-time totals</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>21</td><td><code>TASK-21</code></td><td>Daily aggregation job: click_events → link_daily_stats (clicks, uniques, top referrers/UAs)</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>22</td><td><code>TASK-22</code></td><td>Stats API: GET /api/v1/links/{id}/stats (total, daily series, top referrers/UAs), 60s stats cache</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>23</td><td><code>TASK-23</code></td><td>Security review pass: threat-model checklist, headers, SSRF/open-redirect, key handling</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>24</td><td><code>TASK-24</code></td><td>Resilience pass: Redis down, DB slow/down, cache stampede, graceful shutdown</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>25</td><td><code>TASK-25</code></td><td>Observability: Micrometer metrics, Prometheus endpoint, structured logs, trace propagation</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>26</td><td><code>TASK-26</code></td><td>Load test: redirect cache-hit p95 &lt; 50ms, create throughput, 404-probe behavior</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>27</td><td><code>TASK-27</code></td><td>Test-suite consolidation: coverage report, acceptance-criteria mapping, flaky-test sweep</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>28</td><td><code>TASK-28</code></td><td>Brownfield exercise: add bulk-import endpoint to the existing codebase (explore → impact analysis → implement → regression)</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>29</td><td><code>TASK-29</code></td><td>Ambiguous-requirement exercise: take one vague request, clarify, record options/assumption, implement smallest slice</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>30</td><td><code>TASK-30</code></td><td>Greenfield retrospective + traceability matrix: requirement → design → task → test</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>31</td><td><code>TASK-31</code></td><td>OpenAPI contract published + README runbook: fresh-clone setup, curl examples, demo script</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>32</td><td><code>TASK-32</code></td><td>Operations runbook: backup/restore, rollback, key rotation/revocation, retention jobs</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>33</td><td><code>TASK-33</code></td><td>Final engineering summary: architecture, trade-offs, risks, process metrics, limitations</td><td>☐ Not started</td><td></td><td></td></tr>
+<tr><td>34</td><td><code>TASK-34</code></td><td>Gate G5: human approval, final push, demo rehearsal</td><td>☐ Not started</td><td></td><td></td></tr></table>
+<h2>Process metrics (record per task, summarize at TASK-33)</h2>
+<ul><li>Stage/task success rate; retries and rollbacks per task; time to recover from a red suite (MTTR).</li>
+<li>End-to-end and per-phase latency; number of human interventions and why.</li>
+<li>Test counts by layer and coverage trend — evidence quality, not vanity numbers.</li></ul>
+<footer>URL Shortener interview prototype · Implementation plan v1, 2026-12-21 · Design: <a href="../design/html/index.html">docs/design/html/index.html</a></footer>
+</body></html>

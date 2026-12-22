@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scenarios — URL Shortener Implementation</title><style>body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:1100px;margin:0 auto;padding:24px 20px 60px;color:#1a1a2e;line-height:1.55;background:#fff}
+nav{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:24px;font-size:14px}
+nav a{color:#2563eb;text-decoration:none;margin-right:14px}nav a:hover{text-decoration:underline}nav b{margin-right:18px}
+h1{font-size:28px;margin:8px 0}h2{font-size:21px;margin-top:34px;border-bottom:1px solid #ddd;padding-bottom:5px}h3{font-size:17px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13.5px}th,td{border:1px solid #d0d7de;padding:7px 9px;text-align:left;vertical-align:top}th{background:#eef2ff}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12.5px}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px}pre code{background:none;color:inherit;padding:0}
+.note{background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin:14px 0}.key{background:#eff6ff;border:1px solid #2563eb;border-radius:8px;padding:10px 14px;margin:14px 0}
+.tag{display:inline-block;background:#2563eb;color:#fff;border-radius:10px;padding:1px 9px;font-size:12px;margin-right:5px}.tag.h{background:#b45309}.tag.g{background:#15803d}
+.diagram{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}.box{border:2px solid #2563eb;border-radius:8px;padding:10px 12px;background:#eff6ff;text-align:center;font-size:14px;min-width:110px}.box small{display:block;color:#555}.arrow{font-size:20px;color:#2563eb}
+footer{margin-top:44px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:13px}a{color:#2563eb}</style></head>
+<body><nav><b>URL Shortener — Implementation</b>
+<a href="index.html">Overview &amp; Order</a><a href="tasks.html">All Tasks</a><a href="task-details.html">Task Details &amp; Tests</a><a href="scenarios.html">Scenarios</a><a href="tracking.html">Gates &amp; Tracking</a>
+<a href="../design/html/index.html">Design ↗</a></nav>
+<h1>Scenarios — Greenfield, Brownfield, Ambiguous</h1>
+<p>The assignment requires all three scenarios to show decomposition, orchestration, and validation.
+Design source: <a href="../design/html/orchestration.html">Agentic Orchestration — three scenarios, one pipeline</a>.</p>
+<h2>1. Greenfield — the shortener itself (TASK-01 → TASK-27)</h2>
+<p>Requirements → <a href="../design/html/index.html">assumptions A1–A6</a> → design (gate G2, TASK-01) → walking skeleton →
+vertical slices (core links, analytics) → hardening. Validation: tests after every task, gate G4 at TASK-27
+(acceptance criteria mapped to tests), load evidence at TASK-26.</p>
+<h2>2. Brownfield — bulk import into existing code (TASK-28)</h2>
+<table><tr><th>Step</th><th>What happens</th><th>Evidence</th></tr>
+<tr><td>Explore</td><td>Read existing create flow, cache write-through, error model before touching anything</td><td>Exploration notes in docs</td></tr>
+<tr><td>Impact analysis</td><td>Name affected modules, contracts that must not change, regression risk</td><td>Impact section in docs; human checkpoint if contract change needed</td></tr>
+<tr><td>Implement</td><td>POST /api/v1/links/import reusing the existing create service; per-row results for partial failures</td><td>Small diff; no existing endpoint behavior change</td></tr>
+<tr><td>Validate</td><td>New import tests <b>plus the entire pre-existing suite re-run unchanged</b></td><td>Green suite = no regression, demonstrated</td></tr></table>
+<h2>3. Ambiguous — one vague request, handled explicitly (TASK-29)</h2>
+<table><tr><th>Step</th><th>What happens</th><th>Evidence</th></tr>
+<tr><td>Clarify</td><td>List plausible interpretations; ask the human only what changes the build</td><td>Ambiguity log entry</td></tr>
+<tr><td>Decide</td><td>Record chosen assumption + reversal cost, same format as <a href="../design/html/index.html">A1–A6</a></td><td>Assumption A7 in design docs</td></tr>
+<tr><td>Implement smallest slice</td><td>e.g. a link-preview endpoint; explicitly name what is NOT built</td><td>Working slice + tests pinning the boundary</td></tr>
+<tr><td>Validate</td><td>Tests for chosen interpretation; full suite re-run</td><td>Green suite; decision reversible at stated cost</td></tr></table>
+<div class="note">Scenario tasks run <b>after</b> the core is hardened (TASK-27), so brownfield regression
+evidence and ambiguity handling are demonstrated on a stable, tested codebase — not on a moving target.</div>
+<footer>URL Shortener interview prototype · Implementation plan v1, 2026-12-21 · Design: <a href="../design/html/index.html">docs/design/html/index.html</a></footer>
+</body></html>
