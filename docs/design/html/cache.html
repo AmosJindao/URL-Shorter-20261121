@@ -86,6 +86,7 @@ PostgreSQL at once and can crash the database.</p>
 <tr><td>Redis timeout/error on redirect</td><td>Fall back to PostgreSQL unique-index lookup; redirect still succeeds, latency rises. Cache errors are logged/metered, never returned as 500.</td></tr>
 <tr><td>Redis down for rate limiting</td><td>Fail open for redirects; fail closed (503) for link creation — creation is the abuse vector, redirect availability is the product.</td></tr>
 <tr><td>Redis flushed / cold start</td><td>DistributedLockService single-flight loading prevents a thundering herd on hot codes; negative caching absorbs scans; cache warms from real traffic.</td></tr>
+<tr><td>Known limitation: Redis down during lock acquire</td><td><code>tryLock</code> returns "not acquired" both when another request holds the lock and when Redis itself is unreachable, so waiters poll for the full 6 s wait timeout before the DB fallback — redirects still succeed, but each cache-miss redirect is ~6 s slower while Redis is down. Accepted for the prototype; the fix is to distinguish lock-unavailable (immediate DB fallback) from lock-held (wait).</td></tr>
 <tr><td>Stale entry after edit</td><td>Write path deletes/rewrites <code>link:{code}</code> in the same request; TTL cap by expiry prevents serving an expired link from cache.</td></tr>
 </table>
 
